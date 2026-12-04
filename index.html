@@ -628,9 +628,144 @@
 
         @media (max-width: 768px) {
             #controls-legend { display: none; }
-            #minimap-container { width: 115px; height: 115px; bottom: 135px; }
-            #bottom-hud { min-width: 300px; padding: 8px 12px; }
-            .skill-slot { width: 48px; height: 48px; }
+            #top-hud {
+                top: 8px;
+                gap: 10px;
+                padding: 5px 12px;
+            }
+            .top-stat { min-width: 48px; }
+            .top-stat-label { font-size: 0.58rem; }
+            .top-stat-val { font-size: 0.88rem; }
+            #top-right-controls {
+                top: 8px;
+                right: 8px;
+                flex-direction: column;
+                gap: 4px;
+            }
+            .hud-btn {
+                padding: 5px 8px;
+                font-size: 0.68rem;
+            }
+            #minimap-container {
+                width: 96px;
+                height: 96px;
+                top: 8px;
+                left: 8px;
+                bottom: auto;
+                right: auto;
+            }
+            #bottom-hud {
+                bottom: 8px;
+                min-width: 240px;
+                max-width: 58vw;
+                padding: 6px 10px;
+            }
+            .champion-header { font-size: 0.66rem; margin-bottom: 4px; }
+            .skills-row { display: none; }
+            .stat-bar-bg { height: 14px; }
+            .stat-bar-text { font-size: 0.64rem; }
+        }
+
+        /* Mobil Sanal Joystick ve Aksiyon Butonları (Wild Rift Tarzı) */
+        #mobile-controls {
+            display: none;
+            position: absolute;
+            inset: 0;
+            pointer-events: none;
+            z-index: 18;
+        }
+
+        @media (pointer: coarse), (max-width: 900px) {
+            #mobile-controls { display: block; }
+            .skills-row { display: none; }
+        }
+
+        #joystick-zone {
+            position: absolute;
+            bottom: 24px;
+            left: 22px;
+            width: 132px;
+            height: 132px;
+            border-radius: 50%;
+            background: rgba(12, 24, 33, 0.45);
+            border: 2px solid rgba(200, 170, 110, 0.45);
+            box-shadow: inset 0 0 18px rgba(0, 0, 0, 0.5);
+            pointer-events: auto;
+            touch-action: none;
+        }
+
+        #joystick-knob {
+            position: absolute;
+            top: 50%;
+            left: 50%;
+            width: 54px;
+            height: 54px;
+            margin-top: -27px;
+            margin-left: -27px;
+            border-radius: 50%;
+            background: radial-gradient(circle, #c8aa6e 0%, #785a28 100%);
+            border: 2px solid #fffbeb;
+            box-shadow: 0 4px 14px rgba(0, 0, 0, 0.7);
+            transition: transform 0.04s linear;
+        }
+
+        #mobile-action-cluster {
+            position: absolute;
+            bottom: 20px;
+            right: 18px;
+            width: 195px;
+            height: 195px;
+            pointer-events: none;
+        }
+
+        .mob-btn {
+            position: absolute;
+            border-radius: 50%;
+            border: 2px solid #c8aa6e;
+            background: radial-gradient(circle, #182e3f 0%, #0b1620 100%);
+            color: #f8fafc;
+            display: flex;
+            flex-direction: column;
+            justify-content: center;
+            align-items: center;
+            box-shadow: 0 6px 16px rgba(0, 0, 0, 0.75);
+            pointer-events: auto;
+            touch-action: manipulation;
+            overflow: hidden;
+        }
+
+        .mob-btn:active {
+            transform: scale(0.92);
+            border-color: #38bdf8;
+        }
+
+        #mob-atk-btn {
+            bottom: 4px;
+            right: 4px;
+            width: 74px;
+            height: 74px;
+            border-color: #ef4444;
+            background: radial-gradient(circle, #7f1d1d 0%, #3b0a0a 100%);
+            font-size: 1.5rem;
+        }
+
+        #mob-skill-Q { bottom: 6px; right: 94px; width: 52px; height: 52px; }
+        #mob-skill-W { bottom: 64px; right: 86px; width: 52px; height: 52px; }
+        #mob-skill-E { bottom: 102px; right: 34px; width: 52px; height: 52px; }
+        #mob-skill-R { bottom: 132px; right: -2px; width: 56px; height: 56px; border-color: #facc15; }
+
+        .mob-skill-icon { font-size: 1.25rem; line-height: 1; }
+        .mob-skill-tag { font-size: 0.58rem; font-weight: 800; color: #c8aa6e; }
+        .mob-cd-overlay {
+            position: absolute;
+            inset: 0;
+            background: rgba(5, 10, 15, 0.84);
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            font-size: 0.9rem;
+            font-weight: 800;
+            color: #fff;
         }
     </style>
 </head>
@@ -728,6 +863,36 @@
     <!-- Sağ Alt Mini Harita -->
     <div id="minimap-container" title="Kamerayı yönlendirmek için tıkla">
         <canvas id="minimap-canvas" width="170" height="170"></canvas>
+    </div>
+
+    <!-- Mobil Sanal Joystick & Wild Rift Tarzı Yetenek Tuşları -->
+    <div id="mobile-controls">
+        <div id="joystick-zone">
+            <div id="joystick-knob"></div>
+        </div>
+        <div id="mobile-action-cluster">
+            <button class="mob-btn" id="mob-atk-btn" title="Saldır">⚔️</button>
+            <button class="mob-btn" id="mob-skill-Q" data-key="Q">
+                <span class="mob-skill-icon" id="mob-icon-Q">⚡</span>
+                <span class="mob-skill-tag">Q</span>
+                <div class="mob-cd-overlay hidden" id="mob-cd-Q"></div>
+            </button>
+            <button class="mob-btn" id="mob-skill-W" data-key="W">
+                <span class="mob-skill-icon" id="mob-icon-W">🦅</span>
+                <span class="mob-skill-tag">W</span>
+                <div class="mob-cd-overlay hidden" id="mob-cd-W"></div>
+            </button>
+            <button class="mob-btn" id="mob-skill-E" data-key="E">
+                <span class="mob-skill-icon" id="mob-icon-E">💨</span>
+                <span class="mob-skill-tag">E</span>
+                <div class="mob-cd-overlay hidden" id="mob-cd-E"></div>
+            </button>
+            <button class="mob-btn" id="mob-skill-R" data-key="R">
+                <span class="mob-skill-icon" id="mob-icon-R">🏹</span>
+                <span class="mob-skill-tag">R</span>
+                <div class="mob-cd-overlay hidden" id="mob-cd-R"></div>
+            </button>
+        </div>
     </div>
 
     <!-- KYR Animasyonlu Açılış Ekranı -->
@@ -1715,6 +1880,9 @@ function applyAgentSelection(agentKey) {
         document.getElementById(`mana-${k}`).textContent = cfg.skills[k].mana;
         document.getElementById(`icon-${k}`).textContent = cfg.skills[k].icon;
         document.getElementById(`slot-${k}`).title = cfg.skills[k].desc;
+
+        const mobIcon = document.getElementById(`mob-icon-${k}`);
+        if (mobIcon) mobIcon.textContent = cfg.skills[k].icon;
     });
 
     document.getElementById('legend-qe').innerHTML = `<strong>Q:</strong> ${cfg.skills.Q.name} &nbsp;|&nbsp; <strong>W:</strong> ${cfg.skills.W.name}`;
@@ -2267,26 +2435,27 @@ function updatePlayer(dt) {
                 player.targetPos = null;
                 const toT = new THREE.Vector3().subVectors(player.targetEnemy.pos, player.pos);
                 player.mesh.rotation.y = Math.atan2(toT.x, toT.z);
-                if (player.attackCooldown <= 0) {
-                    player.attackCooldown = player.attackInterval;
-                    sfx.playAutoAttack();
-                    spawnProjectile(player, player.targetEnemy, {
-                        speed: 26,
-                        damage: player.ad,
-                        color: player.projColor,
-                        radius: 0.28,
-                        isSkillshot: false
-                    });
-                }
-            } else {
-                player.targetPos = player.targetEnemy.pos.clone();
-            }
-        }
-    }
-
-    // Yürüme Hareketi ve Animasyon
+    // Yürüme Hareketi ve Animasyon (Sanal Joystick + Sağ Tık Desteği)
     let isMoving = false;
-    if (player.targetPos) {
+    const curSpeed = player.baseSpeed * (player.speedBoostTimer > 0 ? player.speedMultiplier : 1.0);
+
+    if (joystickInput.active && (Math.abs(joystickInput.x) > 0.08 || Math.abs(joystickInput.y) > 0.08)) {
+        isMoving = true;
+        player.targetPos = null;
+        player.targetEnemy = null;
+
+        // İzometrik kamera açısına göre joystick yönünü dünya koordinatlarına çevir
+        const worldDir = new THREE.Vector3(
+            joystickInput.x + joystickInput.y,
+            0,
+            joystickInput.y - joystickInput.x
+        ).normalize();
+
+        player.mesh.rotation.y = Math.atan2(worldDir.x, worldDir.z);
+        player.pos.addScaledVector(worldDir, curSpeed * dt);
+        resolveObstacleCollision(player.pos, player.radius);
+        player.mesh.position.copy(player.pos);
+    } else if (player.targetPos) {
         const moveVec = new THREE.Vector3().subVectors(player.targetPos, player.pos);
         moveVec.y = 0;
         const dist = moveVec.length();
@@ -2294,7 +2463,6 @@ function updatePlayer(dt) {
             isMoving = true;
             moveVec.normalize();
             player.mesh.rotation.y = Math.atan2(moveVec.x, moveVec.z);
-            const curSpeed = player.baseSpeed * (player.speedBoostTimer > 0 ? player.speedMultiplier : 1.0);
             const step = Math.min(dist, curSpeed * dt);
             player.pos.addScaledVector(moveVec, step);
             const collided = resolveObstacleCollision(player.pos, player.radius);
@@ -2515,91 +2683,92 @@ const raycaster = new THREE.Raycaster();
 const groundMathPlane = new THREE.Plane(new THREE.Vector3(0, 1, 0), 0);
 
 function getGroundPointFromMouse(clientX, clientY) {
-    mouseNDC.x = (clientX / window.innerWidth) * 2 - 1;
-    mouseNDC.y = -(clientY / window.innerHeight) * 2 + 1;
-    raycaster.setFromCamera(mouseNDC, camera);
-    const hit = new THREE.Vector3();
-    raycaster.ray.intersectPlane(groundMathPlane, hit);
-    return hit;
+// Mobil / Dokunmatik Harita Dokunuşu ve Sanal Joystick
+const joystickInput = { active: false, x: 0, y: 0, touchId: null };
+const joyZone = document.getElementById('joystick-zone');
+const joyKnob = document.getElementById('joystick-knob');
+
+function updateJoystickFromTouch(touch) {
+    const rect = joyZone.getBoundingClientRect();
+    const cx = rect.left + rect.width / 2;
+    const cy = rect.top + rect.height / 2;
+    const maxR = rect.width * 0.4;
+    let dx = touch.clientX - cx;
+    let dy = touch.clientY - cy;
+    const dist = Math.hypot(dx, dy);
+    if (dist > maxR) {
+        dx = (dx / dist) * maxR;
+        dy = (dy / dist) * maxR;
+    }
+    joystickInput.x = dx / maxR;
+    joystickInput.y = dy / maxR;
+    joyKnob.style.transform = `translate(${dx}px, ${dy}px)`;
 }
 
-function findEnemyNearPoint(pt, maxRadius = 2.4) {
-    let best = null;
-    let bestDist = maxRadius;
+joyZone.addEventListener('touchstart', (e) => {
+    e.preventDefault();
+    e.stopPropagation();
+    if (e.changedTouches.length > 0) {
+        const t = e.changedTouches[0];
+        joystickInput.active = true;
+        joystickInput.touchId = t.identifier;
+        updateJoystickFromTouch(t);
+    }
+}, { passive: false });
+
+joyZone.addEventListener('touchmove', (e) => {
+    e.preventDefault();
+    e.stopPropagation();
+    for (let i = 0; i < e.changedTouches.length; i++) {
+        if (e.changedTouches[i].identifier === joystickInput.touchId) {
+            updateJoystickFromTouch(e.changedTouches[i]);
+            break;
+        }
+    }
+}, { passive: false });
+
+function resetJoystick() {
+    joystickInput.active = false;
+    joystickInput.x = 0;
+    joystickInput.y = 0;
+    joystickInput.touchId = null;
+    joyKnob.style.transform = 'translate(0px, 0px)';
+}
+joyZone.addEventListener('touchend', resetJoystick);
+joyZone.addEventListener('touchcancel', resetJoystick);
+
+// Otomatik Nişan Yardımı (Mobil Saldırı & Yetenekler için en yakın düşmanı bulur)
+function getMobileAutoAimPoint() {
+    let nearest = null;
+    let minD = 18;
     entities.forEach(ent => {
         if (ent.dead || ent.team === 'BLUE') return;
-        const d = pt.distanceTo(ent.pos);
-        if (d <= bestDist + ent.radius * 0.5) {
-            bestDist = d;
-            best = ent;
-        }
+        const d = player.pos.distanceTo(ent.pos);
+        if (d < minD) { minD = d; nearest = ent; }
     });
-    return best;
+    if (nearest) return nearest.pos.clone();
+    const rot = player.mesh.rotation.y;
+    return player.pos.clone().add(new THREE.Vector3(Math.sin(rot) * 8, 0, Math.cos(rot) * 8));
 }
 
-function issueRightClickOrder(worldPt) {
-    if (!gameRunning || player.dead || !worldPt) return;
-    const enemy = findEnemyNearPoint(worldPt);
-    if (enemy) {
-        player.targetEnemy = enemy;
-        player.targetPos = enemy.pos.clone();
-        triggerClickMarker(enemy.pos, true);
-        sfx.playMoveClick(true);
-    } else {
-        player.targetEnemy = null;
-        player.targetPos = worldPt.clone();
-        triggerClickMarker(worldPt, false);
-        sfx.playMoveClick(false);
-    }
-}
-
-function issueAttackMoveOrder(worldPt) {
-    if (!gameRunning || player.dead || !worldPt) return;
-    attackMoveMode = false;
-    wrapper.classList.remove('attack-cursor');
-
-    let enemy = findEnemyNearPoint(worldPt, 4.5);
-    if (!enemy) {
-        let minD = 12;
-        entities.forEach(ent => {
-            if (ent.dead || ent.team === 'BLUE') return;
-            const d = player.pos.distanceTo(ent.pos);
-            if (d < minD) { minD = d; enemy = ent; }
-        });
-    }
-
-    if (enemy) {
-        player.targetEnemy = enemy;
-        player.targetPos = enemy.pos.clone();
-        triggerClickMarker(enemy.pos, true);
-        sfx.playMoveClick(true);
-    } else {
-        player.targetEnemy = null;
-        player.targetPos = worldPt.clone();
-        triggerClickMarker(worldPt, true);
-        sfx.playMoveClick(true);
-    }
-}
-
-window.addEventListener('mousemove', (e) => {
-    mouseScreen.x = e.clientX;
-    mouseScreen.y = e.clientY;
-});
-
-canvas.addEventListener('contextmenu', (e) => {
+document.getElementById('mob-atk-btn').addEventListener('touchstart', (e) => {
     e.preventDefault();
-    const pt = getGroundPointFromMouse(e.clientX, e.clientY);
-    issueRightClickOrder(pt);
+    e.stopPropagation();
+    if (!gameRunning || player.dead) return;
+    const aim = getMobileAutoAimPoint();
+    issueAttackMoveOrder(aim);
+}, { passive: false });
+
+document.querySelectorAll('#mobile-action-cluster .mob-btn[data-key]').forEach(btn => {
+    btn.addEventListener('touchstart', (e) => {
+        e.preventDefault();
+        e.stopPropagation();
+        if (!gameRunning || player.dead) return;
+        const key = btn.dataset.key;
+        castAbility(key, getMobileAutoAimPoint());
+    }, { passive: false });
 });
 
-canvas.addEventListener('mousedown', (e) => {
-    if (e.button === 0 && attackMoveMode) {
-        const pt = getGroundPointFromMouse(e.clientX, e.clientY);
-        issueAttackMoveOrder(pt);
-    }
-});
-
-// Mobil / Dokunmatik Destek
 canvas.addEventListener('touchstart', (e) => {
     if (!gameRunning || e.touches.length === 0) return;
     const t = e.touches[0];
@@ -2744,14 +2913,20 @@ function updateHUD() {
         const sk = player.skills[k];
         const slot = document.getElementById(`slot-${k}`);
         const cdEl = document.getElementById(`cd-${k}`);
+        const mobCdEl = document.getElementById(`mob-cd-${k}`);
 
         if (sk.cd > 0) {
             slot.classList.add('on-cooldown');
             cdEl.classList.remove('hidden');
             cdEl.textContent = sk.cd.toFixed(1);
+            if (mobCdEl) {
+                mobCdEl.classList.remove('hidden');
+                mobCdEl.textContent = sk.cd.toFixed(1);
+            }
         } else {
             slot.classList.remove('on-cooldown');
             cdEl.classList.add('hidden');
+            if (mobCdEl) mobCdEl.classList.add('hidden');
         }
 
         if (player.mana < sk.mana) {
