@@ -360,7 +360,16 @@
             justify-content: center;
             align-items: center;
             z-index: 50;
-            transition: opacity 0.75s ease-out, visibility 0.75s ease-out;
+            pointer-events: auto;
+            touch-action: manipulation;
+            transition: opacity 0.6s ease-out, visibility 0.6s ease-out;
+        }
+
+        #intro-splash.fade-out {
+            opacity: 0;
+            visibility: hidden;
+            pointer-events: none;
+            display: none !important;
         }
 
         #intro-splash.fade-out {
@@ -472,6 +481,7 @@
             color: #f0e6d2;
             padding: 24px;
             z-index: 30;
+            touch-action: auto;
         }
 
         .overlay-modal h1 {
@@ -512,6 +522,7 @@
             transition: all 0.2s ease;
             position: relative;
             box-shadow: 0 8px 20px rgba(0, 0, 0, 0.5);
+            touch-action: manipulation;
         }
 
         .agent-card:hover {
@@ -601,6 +612,7 @@
             cursor: pointer;
             box-shadow: 0 8px 25px rgba(0, 0, 0, 0.65);
             transition: all 0.2s;
+            touch-action: manipulation;
         }
 
         .primary-moba-btn:hover {
@@ -896,7 +908,7 @@
     </div>
 
     <!-- KYR Animasyonlu Açılış Ekranı -->
-    <div id="intro-splash">
+    <div id="intro-splash" onclick="this.classList.add('fade-out')" ontouchstart="this.classList.add('fade-out')">
         <div class="kyr-emblem-wrap">
             <div class="kyr-ring-outer"></div>
             <div class="kyr-ring-inner"></div>
@@ -906,6 +918,7 @@
         <div class="kyr-loader-bar">
             <div class="kyr-loader-fill"></div>
         </div>
+        <div style="margin-top:14px; font-size:0.72rem; color:#94a3b8; letter-spacing:1px;">GEÇMEK İÇİN DOKUN</div>
     </div>
 
     <!-- Başlangıç / Karakter Seçim Ekranı -->
@@ -975,6 +988,23 @@
 </div>
 
 <script>
+// Açılış ekranını (KYR) her koşulda en geç 2.5 saniyede kapat (Mobil/Masaüstü garantili)
+(function() {
+    function hideSplashSafely() {
+        var el = document.getElementById('intro-splash');
+        if (el) {
+            el.classList.add('fade-out');
+            setTimeout(function() {
+                if (el) el.style.display = 'none';
+            }, 650);
+        }
+    }
+    setTimeout(hideSplashSafely, 2400);
+    window.addEventListener('DOMContentLoaded', function() {
+        setTimeout(hideSplashSafely, 2400);
+    });
+})();
+
 /**
  * VADİ MUHAFIZI 3D - İzometrik MOBA Aksiyon Oyunu
  * Three.js (Prosedürel 3D Modeller & Efektler) + Web Audio API (Prosedürel Ses Sentezi)
@@ -1077,9 +1107,10 @@ scene.background = new THREE.Color(0x0b1922);
 scene.fog = new THREE.FogExp2(0x0b1922, 0.0085);
 
 const camera = new THREE.PerspectiveCamera(44, window.innerWidth / window.innerHeight, 0.5, 220);
-const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' });
+const isMobileDevice = /Android|iPhone|iPad|iPod|Mobile/i.test(navigator.userAgent) || window.innerWidth <= 900;
+const renderer = new THREE.WebGLRenderer({ canvas, antialias: !isMobileDevice, powerPreference: 'high-performance' });
 renderer.setSize(window.innerWidth, window.innerHeight);
-renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+renderer.setPixelRatio(Math.min(window.devicePixelRatio, isMobileDevice ? 1.5 : 2));
 renderer.shadowMap.enabled = true;
 renderer.shadowMap.type = THREE.PCFSoftShadowMap;
 renderer.toneMapping = THREE.ACESFilmicToneMapping;
@@ -1093,8 +1124,9 @@ scene.add(ambientLight);
 const dirLight = new THREE.DirectionalLight(0xffedd5, 1.55);
 dirLight.position.set(35, 58, 30);
 dirLight.castShadow = true;
-dirLight.shadow.mapSize.width = 2048;
-dirLight.shadow.mapSize.height = 2048;
+const shadowRes = isMobileDevice ? 1024 : 2048;
+dirLight.shadow.mapSize.width = shadowRes;
+dirLight.shadow.mapSize.height = shadowRes;
 dirLight.shadow.camera.near = 10;
 dirLight.shadow.camera.far = 160;
 const d = 65;
@@ -1112,17 +1144,24 @@ scene.add(rimLight);
 
 // Prosedürel Sihirdar Vadisi Zemin + PBR Bump Dokusu
 function createArenaTextures() {
+    const texSize = isMobileDevice ? 1024 : 2048;
+    const scaleFactor = texSize / 2048;
     const c = document.createElement('canvas');
-    c.width = 2048;
-    c.height = 2048;
+    c.width = texSize;
+    c.height = texSize;
     const ctx = c.getContext('2d');
 
     const bumpCanvas = document.createElement('canvas');
-    bumpCanvas.width = 2048;
-    bumpCanvas.height = 2048;
+    bumpCanvas.width = texSize;
+    bumpCanvas.height = texSize;
     const bCtx = bumpCanvas.getContext('2d');
     bCtx.fillStyle = '#606060';
-    bCtx.fillRect(0, 0, 2048, 2048);
+    bCtx.fillRect(0, 0, texSize, texSize);
+
+    ctx.save();
+    ctx.scale(scaleFactor, scaleFactor);
+    bCtx.save();
+    bCtx.scale(scaleFactor, scaleFactor);
 
     // Zengin orman çimeni tabanı
     const grassGrad = ctx.createRadialGradient(1024, 1024, 150, 1024, 1024, 1300);
@@ -1132,7 +1171,8 @@ function createArenaTextures() {
     ctx.fillRect(0, 0, 2048, 2048);
 
     // Mikro çimen ve toprak dokusu
-    for (let i = 0; i < 45000; i++) {
+    const grassCount = isMobileDevice ? 14000 : 45000;
+    for (let i = 0; i < grassCount; i++) {
         const x = Math.random() * 2048;
         const y = Math.random() * 2048;
         ctx.fillStyle = Math.random() > 0.5 ? 'rgba(42, 88, 52, 0.55)' : 'rgba(15, 36, 20, 0.55)';
@@ -1213,11 +1253,13 @@ function createArenaTextures() {
     ctx.lineWidth = 8;
     ctx.stroke();
     ctx.restore();
+    ctx.restore();
+    bCtx.restore();
 
     const mapTex = new THREE.CanvasTexture(c);
-    mapTex.anisotropy = 16;
+    mapTex.anisotropy = isMobileDevice ? 4 : 16;
     const bumpTex = new THREE.CanvasTexture(bumpCanvas);
-    bumpTex.anisotropy = 8;
+    bumpTex.anisotropy = isMobileDevice ? 2 : 8;
     return { mapTex, bumpTex };
 }
 
@@ -2435,6 +2477,23 @@ function updatePlayer(dt) {
                 player.targetPos = null;
                 const toT = new THREE.Vector3().subVectors(player.targetEnemy.pos, player.pos);
                 player.mesh.rotation.y = Math.atan2(toT.x, toT.z);
+                if (player.attackCooldown <= 0) {
+                    player.attackCooldown = player.attackInterval;
+                    sfx.playAutoAttack();
+                    spawnProjectile(player, player.targetEnemy, {
+                        speed: 26,
+                        damage: player.ad,
+                        color: player.projColor,
+                        radius: 0.28,
+                        isSkillshot: false
+                    });
+                }
+            } else {
+                player.targetPos = player.targetEnemy.pos.clone();
+            }
+        }
+    }
+
     // Yürüme Hareketi ve Animasyon (Sanal Joystick + Sağ Tık Desteği)
     let isMoving = false;
     const curSpeed = player.baseSpeed * (player.speedBoostTimer > 0 ? player.speedMultiplier : 1.0);
@@ -2683,6 +2742,99 @@ const raycaster = new THREE.Raycaster();
 const groundMathPlane = new THREE.Plane(new THREE.Vector3(0, 1, 0), 0);
 
 function getGroundPointFromMouse(clientX, clientY) {
+    mouseNDC.x = (clientX / window.innerWidth) * 2 - 1;
+    mouseNDC.y = -(clientY / window.innerHeight) * 2 + 1;
+    raycaster.setFromCamera(mouseNDC, camera);
+    const hit = new THREE.Vector3();
+    return raycaster.ray.intersectPlane(groundMathPlane, hit) ? hit : null;
+}
+
+function findEnemyNearPoint(pt, maxRadius = 2.1) {
+    if (!pt) return null;
+    let best = null;
+    let bestDist = maxRadius;
+    entities.forEach(ent => {
+        if (ent.dead || ent.team === 'BLUE') return;
+        const d = ent.pos.distanceTo(pt);
+        if (d <= ent.radius + bestDist) {
+            bestDist = d;
+            best = ent;
+        }
+    });
+    return best;
+}
+
+function issueRightClickOrder(pt) {
+    if (!pt) return;
+    const clickedEnemy = findEnemyNearPoint(pt, 1.8);
+    if (clickedEnemy) {
+        player.targetEnemy = clickedEnemy;
+        player.targetPos = clickedEnemy.pos.clone();
+        triggerClickMarker(clickedEnemy.pos, true);
+        sfx.playMoveClick(true);
+    } else {
+        player.targetEnemy = null;
+        player.targetPos = pt.clone();
+        triggerClickMarker(pt, false);
+        sfx.playMoveClick(false);
+    }
+}
+
+function issueAttackMoveOrder(pt) {
+    if (!pt) return;
+    const directEnemy = findEnemyNearPoint(pt, 3.2);
+    if (directEnemy) {
+        player.targetEnemy = directEnemy;
+        player.targetPos = directEnemy.pos.clone();
+        triggerClickMarker(directEnemy.pos, true);
+        sfx.playMoveClick(true);
+        return;
+    }
+
+    let nearest = null;
+    let minD = 16;
+    entities.forEach(ent => {
+        if (ent.dead || ent.team === 'BLUE') return;
+        const d = ent.pos.distanceTo(pt);
+        if (d < minD) { minD = d; nearest = ent; }
+    });
+
+    if (nearest) {
+        player.targetEnemy = nearest;
+        player.targetPos = nearest.pos.clone();
+        triggerClickMarker(nearest.pos, true);
+        sfx.playMoveClick(true);
+    } else {
+        player.targetEnemy = null;
+        player.targetPos = pt.clone();
+        triggerClickMarker(pt, true);
+        sfx.playMoveClick(true);
+    }
+}
+
+wrapper.addEventListener('contextmenu', e => e.preventDefault());
+
+window.addEventListener('mousemove', (e) => {
+    mouseScreen.x = e.clientX;
+    mouseScreen.y = e.clientY;
+});
+
+canvas.addEventListener('mousedown', (e) => {
+    if (!gameRunning || player.dead) return;
+    const pt = getGroundPointFromMouse(e.clientX, e.clientY);
+    if (!pt) return;
+
+    if (e.button === 2) {
+        attackMoveMode = false;
+        wrapper.classList.remove('attack-cursor');
+        issueRightClickOrder(pt);
+    } else if (e.button === 0 && attackMoveMode) {
+        attackMoveMode = false;
+        wrapper.classList.remove('attack-cursor');
+        issueAttackMoveOrder(pt);
+    }
+});
+
 // Mobil / Dokunmatik Harita Dokunuşu ve Sanal Joystick
 const joystickInput = { active: false, x: 0, y: 0, touchId: null };
 const joyZone = document.getElementById('joystick-zone');
@@ -3009,27 +3161,38 @@ function endGame(victory) {
 // KYR Açılış Ekranı (Splash) Otomatik ve Tıklamalı Geçişi
 const introSplash = document.getElementById('intro-splash');
 function dismissIntroSplash() {
-    if (!introSplash.classList.contains('fade-out')) {
+    if (introSplash && !introSplash.classList.contains('fade-out')) {
         introSplash.classList.add('fade-out');
+        setTimeout(() => {
+            if (introSplash) introSplash.style.display = 'none';
+        }, 650);
     }
 }
-setTimeout(dismissIntroSplash, 2900);
+setTimeout(dismissIntroSplash, 2400);
 introSplash.addEventListener('click', dismissIntroSplash);
+introSplash.addEventListener('touchstart', dismissIntroSplash, { passive: true });
 
-// Ajan Seçim Kartları
+// Ajan Seçim Kartları (Dokunmatik ve Tıklama tam uyumlu)
 document.querySelectorAll('.agent-card').forEach(card => {
-    card.addEventListener('click', () => {
+    const selectThisAgent = (e) => {
+        if (e.type === 'touchstart') e.preventDefault();
         sfx.init();
         sfx.playMoveClick(false);
         document.querySelectorAll('.agent-card').forEach(c => c.classList.remove('selected'));
         card.classList.add('selected');
         selectedAgentKey = card.dataset.agent;
-    });
+    };
+    card.addEventListener('click', selectThisAgent);
+    card.addEventListener('touchstart', selectThisAgent, { passive: false });
 });
 
 // Başlat, Yeniden Oyna ve Kamera Kilidi Butonları
-document.getElementById('start-game-btn').addEventListener('click', initMatch);
-document.getElementById('restart-game-btn').addEventListener('click', initMatch);
+const startBtn = document.getElementById('start-game-btn');
+const restartBtn = document.getElementById('restart-game-btn');
+startBtn.addEventListener('click', initMatch);
+startBtn.addEventListener('touchstart', (e) => { e.preventDefault(); initMatch(); }, { passive: false });
+restartBtn.addEventListener('click', initMatch);
+restartBtn.addEventListener('touchstart', (e) => { e.preventDefault(); initMatch(); }, { passive: false });
 
 document.getElementById('cam-lock-btn').addEventListener('click', (e) => {
     cameraLocked = !cameraLocked;
