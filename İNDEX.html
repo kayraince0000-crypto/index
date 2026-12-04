@@ -1,0 +1,3234 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>League of Guardians (LoG) - 3D MOBA Arena</title>
+    <!-- Three.js CDN -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Cinzel:wght@700;900&family=Inter:wght@500;600;700;800&display=swap');
+
+        * {
+            box-sizing: border-box;
+            margin: 0;
+            padding: 0;
+            user-select: none;
+            -webkit-user-select: none;
+        }
+
+        body, html {
+            width: 100%;
+            height: 100%;
+            overflow: hidden;
+            background-color: #09141a;
+            font-family: 'Inter', sans-serif;
+            touch-action: none;
+        }
+
+        #game-wrapper {
+            position: relative;
+            width: 100vw;
+            height: 100vh;
+            cursor: default;
+        }
+
+        #game-wrapper.attack-cursor {
+            cursor: crosshair;
+        }
+
+        canvas#three-canvas {
+            display: block;
+            width: 100%;
+            height: 100%;
+        }
+
+        /* Üst Skor / Dalga Bilgi Çubuğu */
+        #top-hud {
+            position: absolute;
+            top: 14px;
+            left: 50%;
+            transform: translateX(-50%);
+            display: flex;
+            align-items: center;
+            gap: 20px;
+            background: linear-gradient(180deg, rgba(12, 24, 33, 0.92) 0%, rgba(7, 15, 22, 0.95) 100%);
+            border: 1px solid #785a28;
+            box-shadow: 0 6px 24px rgba(0, 0, 0, 0.65), inset 0 0 12px rgba(200, 170, 110, 0.15);
+            padding: 8px 24px;
+            border-radius: 10px;
+            color: #f0e6d2;
+            z-index: 15;
+            pointer-events: none;
+        }
+
+        .top-stat {
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            min-width: 68px;
+        }
+
+        .top-stat-label {
+            font-size: 0.68rem;
+            text-transform: uppercase;
+            letter-spacing: 1px;
+            color: #a09b8c;
+        }
+
+        .top-stat-val {
+            font-size: 1.1rem;
+            font-weight: 800;
+            color: #c8aa6e;
+        }
+
+        .top-divider {
+            width: 1px;
+            height: 26px;
+            background: rgba(200, 170, 110, 0.25);
+        }
+
+        /* Sağ Üst Kontrol / Ses Butonu */
+        #top-right-controls {
+            position: absolute;
+            top: 14px;
+            right: 16px;
+            display: flex;
+            gap: 8px;
+            z-index: 20;
+        }
+
+        .hud-btn {
+            background: rgba(12, 24, 33, 0.9);
+            border: 1px solid #785a28;
+            color: #f0e6d2;
+            padding: 8px 14px;
+            border-radius: 8px;
+            font-size: 0.8rem;
+            font-weight: 700;
+            cursor: pointer;
+            transition: all 0.18s;
+        }
+
+        .hud-btn:hover {
+            border-color: #c8aa6e;
+            background: rgba(26, 46, 61, 0.95);
+        }
+
+        /* Alt Orta LoL Tarzı Yetenek, Can ve Mana Paneli */
+        #bottom-hud {
+            position: absolute;
+            bottom: 14px;
+            left: 50%;
+            transform: translateX(-50%);
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            background: linear-gradient(180deg, rgba(14, 26, 36, 0.94) 0%, rgba(8, 16, 23, 0.98) 100%);
+            border: 2px solid #785a28;
+            border-radius: 12px;
+            padding: 10px 18px 12px 18px;
+            box-shadow: 0 12px 35px rgba(0, 0, 0, 0.8), inset 0 0 18px rgba(200, 170, 110, 0.12);
+            z-index: 15;
+            min-width: 340px;
+        }
+
+        .champion-header {
+            width: 100%;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 8px;
+            font-size: 0.78rem;
+            color: #c8aa6e;
+            font-weight: 700;
+        }
+
+        /* Yetenek Slotları (Q, W, E, R) */
+        .skills-row {
+            display: flex;
+            gap: 10px;
+            margin-bottom: 10px;
+        }
+
+        .skill-slot {
+            position: relative;
+            width: 56px;
+            height: 56px;
+            border-radius: 8px;
+            border: 2px solid #c8aa6e;
+            background: #111e28;
+            overflow: hidden;
+            cursor: pointer;
+            transition: transform 0.1s, border-color 0.15s;
+            display: flex;
+            flex-direction: column;
+            justify-content: center;
+            align-items: center;
+        }
+
+        .skill-slot:hover {
+            transform: translateY(-2px);
+            border-color: #f0e6d2;
+        }
+
+        .skill-slot.no-mana {
+            border-color: #1d4ed8;
+            filter: brightness(0.7);
+        }
+
+        .skill-slot.on-cooldown {
+            border-color: #475569;
+        }
+
+        .skill-icon {
+            font-size: 1.55rem;
+            z-index: 1;
+        }
+
+        .skill-key {
+            position: absolute;
+            bottom: 2px;
+            right: 4px;
+            background: rgba(9, 18, 26, 0.9);
+            border: 1px solid #785a28;
+            color: #f0e6d2;
+            font-size: 0.68rem;
+            font-weight: 800;
+            padding: 0 4px;
+            border-radius: 3px;
+            z-index: 3;
+        }
+
+        .skill-mana-cost {
+            position: absolute;
+            top: 2px;
+            left: 4px;
+            color: #60a5fa;
+            font-size: 0.64rem;
+            font-weight: 800;
+            text-shadow: 0 1px 2px #000;
+            z-index: 3;
+        }
+
+        .skill-cd-overlay {
+            position: absolute;
+            inset: 0;
+            background: rgba(5, 10, 15, 0.82);
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            color: #f8fafc;
+            font-size: 1.15rem;
+            font-weight: 800;
+            z-index: 2;
+        }
+
+        .hidden {
+            display: none !important;
+        }
+
+        /* Can ve Mana Barları */
+        .bars-container {
+            width: 100%;
+            display: flex;
+            flex-direction: column;
+            gap: 5px;
+        }
+
+        .stat-bar-bg {
+            position: relative;
+            width: 100%;
+            height: 18px;
+            background: #070d12;
+            border: 1px solid #3c3c41;
+            border-radius: 4px;
+            overflow: hidden;
+        }
+
+        .stat-bar-fill {
+            height: 100%;
+            transition: width 0.12s ease-out;
+        }
+
+        #hp-fill {
+            width: 100%;
+            background: linear-gradient(90deg, #15803d 0%, #22c55e 100%);
+        }
+
+        #shield-fill {
+            position: absolute;
+            top: 0;
+            left: 0;
+            height: 100%;
+            width: 0%;
+            background: rgba(226, 232, 240, 0.65);
+            pointer-events: none;
+        }
+
+        #mana-fill {
+            width: 100%;
+            background: linear-gradient(90deg, #1d4ed8 0%, #3b82f6 100%);
+        }
+
+        .stat-bar-text {
+            position: absolute;
+            inset: 0;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            font-size: 0.72rem;
+            font-weight: 800;
+            color: #ffffff;
+            text-shadow: 0 1px 3px rgba(0, 0, 0, 0.95);
+        }
+
+        /* Sağ Alt Mini Harita (Minimap) */
+        #minimap-container {
+            position: absolute;
+            bottom: 14px;
+            right: 16px;
+            width: 170px;
+            height: 170px;
+            background: rgba(8, 16, 22, 0.92);
+            border: 2px solid #785a28;
+            border-radius: 10px;
+            box-shadow: 0 8px 25px rgba(0, 0, 0, 0.75);
+            overflow: hidden;
+            z-index: 15;
+            cursor: pointer;
+        }
+
+        #minimap-canvas {
+            width: 100%;
+            height: 100%;
+            display: block;
+        }
+
+        /* Sol Alt Kısa Kontrol Rehberi */
+        #controls-legend {
+            position: absolute;
+            bottom: 14px;
+            left: 16px;
+            background: rgba(10, 20, 28, 0.84);
+            border: 1px solid rgba(120, 90, 40, 0.55);
+            border-radius: 10px;
+            padding: 10px 14px;
+            color: #cbd5e1;
+            font-size: 0.73rem;
+            line-height: 1.55;
+            pointer-events: none;
+            z-index: 12;
+        }
+
+        #controls-legend strong {
+            color: #c8aa6e;
+        }
+
+        /* Yüzen Hasar ve Altın Sayıları (Floating Combat Text) */
+        #floating-texts-layer {
+            position: absolute;
+            inset: 0;
+            pointer-events: none;
+            overflow: hidden;
+            z-index: 14;
+        }
+
+        .float-dmg {
+            position: absolute;
+            font-weight: 800;
+            font-size: 1rem;
+            text-shadow: 0 2px 4px rgba(0, 0, 0, 0.95);
+            transform: translate(-50%, -50%);
+            animation: floatUp 0.85s ease-out forwards;
+            white-space: nowrap;
+        }
+
+        @keyframes floatUp {
+            0% { opacity: 1; transform: translate(-50%, -50%) scale(0.9); }
+            25% { transform: translate(-50%, -85%) scale(1.15); }
+            100% { opacity: 0; transform: translate(-50%, -165%) scale(0.95); }
+        }
+
+        /* Animasyonlu KYR Açılış Ekranı (Intro Splash Screen) */
+        #intro-splash {
+            position: absolute;
+            inset: 0;
+            background: radial-gradient(circle at center, #102436 0%, #050b11 75%, #020508 100%);
+            display: flex;
+            flex-direction: column;
+            justify-content: center;
+            align-items: center;
+            z-index: 50;
+            transition: opacity 0.75s ease-out, visibility 0.75s ease-out;
+        }
+
+        #intro-splash.fade-out {
+            opacity: 0;
+            visibility: hidden;
+            pointer-events: none;
+        }
+
+        .kyr-emblem-wrap {
+            position: relative;
+            width: 220px;
+            height: 220px;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            margin-bottom: 22px;
+        }
+
+        .kyr-ring-outer {
+            position: absolute;
+            inset: 0;
+            border-radius: 50%;
+            border: 3px solid transparent;
+            border-top-color: #c8aa6e;
+            border-bottom-color: #38bdf8;
+            box-shadow: 0 0 30px rgba(56, 189, 248, 0.35), inset 0 0 25px rgba(200, 170, 110, 0.25);
+            animation: spinClockwise 3.2s linear infinite;
+        }
+
+        .kyr-ring-inner {
+            position: absolute;
+            inset: 18px;
+            border-radius: 50%;
+            border: 2px dashed rgba(200, 170, 110, 0.65);
+            animation: spinCounterClockwise 4.5s linear infinite;
+        }
+
+        .kyr-logo-text {
+            font-family: 'Cinzel', serif;
+            font-weight: 900;
+            font-size: 4.2rem;
+            letter-spacing: 8px;
+            padding-left: 8px;
+            background: linear-gradient(180deg, #fffbeb 0%, #c8aa6e 50%, #785a28 100%);
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+            filter: drop-shadow(0 0 18px rgba(200, 170, 110, 0.65));
+            animation: kyrPulse 2.2s ease-in-out infinite;
+        }
+
+        .kyr-studio-sub {
+            font-size: 0.78rem;
+            letter-spacing: 4px;
+            text-transform: uppercase;
+            color: #38bdf8;
+            font-weight: 700;
+            margin-bottom: 18px;
+            opacity: 0.9;
+        }
+
+        .kyr-loader-bar {
+            width: 240px;
+            height: 4px;
+            background: rgba(148, 163, 184, 0.2);
+            border-radius: 99px;
+            overflow: hidden;
+            border: 1px solid rgba(200, 170, 110, 0.3);
+        }
+
+        .kyr-loader-fill {
+            height: 100%;
+            width: 0%;
+            background: linear-gradient(90deg, #38bdf8, #c8aa6e);
+            animation: loadProgress 2.8s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+        }
+
+        @keyframes spinClockwise {
+            0% { transform: rotate(0deg); }
+            100% { transform: rotate(360deg); }
+        }
+
+        @keyframes spinCounterClockwise {
+            0% { transform: rotate(360deg); }
+            100% { transform: rotate(0deg); }
+        }
+
+        @keyframes kyrPulse {
+            0%, 100% { transform: scale(0.96); filter: drop-shadow(0 0 14px rgba(200, 170, 110, 0.5)); }
+            50% { transform: scale(1.04); filter: drop-shadow(0 0 28px rgba(56, 189, 248, 0.85)); }
+        }
+
+        @keyframes loadProgress {
+            0% { width: 0%; }
+            60% { width: 78%; }
+            100% { width: 100%; }
+        }
+
+        /* Respawn & Oyun Sonu Katmanları */
+        .overlay-modal {
+            position: absolute;
+            inset: 0;
+            background: radial-gradient(circle at center, rgba(10, 20, 28, 0.84) 0%, rgba(4, 9, 14, 0.96) 100%);
+            backdrop-filter: blur(6px);
+            display: flex;
+            flex-direction: column;
+            justify-content: center;
+            align-items: center;
+            text-align: center;
+            color: #f0e6d2;
+            padding: 24px;
+            z-index: 30;
+        }
+
+        .overlay-modal h1 {
+            font-family: 'Cinzel', serif;
+            font-weight: 900;
+            font-size: clamp(2rem, 4.5vw, 3.4rem);
+            color: #c8aa6e;
+            text-shadow: 0 4px 20px rgba(200, 170, 110, 0.35);
+            margin-bottom: 12px;
+        }
+
+        .overlay-modal p {
+            max-width: 580px;
+            color: #cbd5e1;
+            font-size: 0.96rem;
+            line-height: 1.6;
+            margin-bottom: 24px;
+        }
+
+        /* Karakter Seçim Kartları */
+        .agent-grid {
+            display: grid;
+            grid-template-columns: repeat(3, minmax(220px, 275px));
+            gap: 16px;
+            margin-bottom: 24px;
+            width: 100%;
+            max-width: 880px;
+            justify-content: center;
+        }
+
+        .agent-card {
+            background: linear-gradient(180deg, rgba(16, 32, 44, 0.92) 0%, rgba(9, 18, 26, 0.96) 100%);
+            border: 2px solid #334155;
+            border-radius: 12px;
+            padding: 16px 14px;
+            text-align: left;
+            cursor: pointer;
+            transition: all 0.2s ease;
+            position: relative;
+            box-shadow: 0 8px 20px rgba(0, 0, 0, 0.5);
+        }
+
+        .agent-card:hover {
+            transform: translateY(-4px);
+            border-color: #94a3b8;
+        }
+
+        .agent-card.selected {
+            border-color: #c8aa6e;
+            box-shadow: 0 0 24px rgba(200, 170, 110, 0.45);
+            background: linear-gradient(180deg, rgba(26, 48, 66, 0.95) 0%, rgba(12, 24, 34, 0.98) 100%);
+        }
+
+        .agent-card-header {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            margin-bottom: 6px;
+        }
+
+        .agent-name {
+            font-family: 'Cinzel', serif;
+            font-size: 1.25rem;
+            font-weight: 900;
+            color: #f8fafc;
+        }
+
+        .agent-role {
+            font-size: 0.7rem;
+            font-weight: 700;
+            text-transform: uppercase;
+            padding: 2px 7px;
+            border-radius: 4px;
+            background: rgba(200, 170, 110, 0.18);
+            color: #c8aa6e;
+        }
+
+        .agent-stats-mini {
+            font-size: 0.74rem;
+            color: #94a3b8;
+            margin-bottom: 10px;
+            padding-bottom: 8px;
+            border-bottom: 1px solid rgba(148, 163, 184, 0.18);
+        }
+
+        .agent-skill-list {
+            display: flex;
+            flex-direction: column;
+            gap: 6px;
+            font-size: 0.75rem;
+            color: #cbd5e1;
+        }
+
+        .agent-skill-item {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            background: rgba(7, 14, 20, 0.65);
+            padding: 4px 7px;
+            border-radius: 5px;
+        }
+
+        .agent-skill-cd {
+            color: #38bdf8;
+            font-weight: 700;
+            font-size: 0.7rem;
+        }
+
+        @media (max-width: 820px) {
+            .agent-grid {
+                grid-template-columns: 1fr;
+                max-height: 56vh;
+                overflow-y: auto;
+                padding-right: 4px;
+            }
+        }
+
+        .primary-moba-btn {
+            background: linear-gradient(180deg, #1e3a4c 0%, #102330 100%);
+            border: 2px solid #c8aa6e;
+            color: #f0e6d2;
+            font-family: 'Cinzel', serif;
+            font-weight: 700;
+            font-size: 1.1rem;
+            padding: 14px 36px;
+            border-radius: 8px;
+            cursor: pointer;
+            box-shadow: 0 8px 25px rgba(0, 0, 0, 0.65);
+            transition: all 0.2s;
+        }
+
+        .primary-moba-btn:hover {
+            background: linear-gradient(180deg, #294e66 0%, #163042 100%);
+            box-shadow: 0 0 20px rgba(200, 170, 110, 0.45);
+            transform: translateY(-2px);
+        }
+
+        /* Respawn Banner (Oyun devam ederken üstte çıkar) */
+        #respawn-banner {
+            position: absolute;
+            top: 86px;
+            left: 50%;
+            transform: translateX(-50%);
+            background: rgba(127, 29, 29, 0.9);
+            border: 2px solid #f87171;
+            color: #fef2f2;
+            padding: 10px 26px;
+            border-radius: 8px;
+            font-weight: 800;
+            font-size: 1rem;
+            z-index: 22;
+            box-shadow: 0 8px 20px rgba(0, 0, 0, 0.6);
+        }
+
+        @media (max-width: 768px) {
+            #controls-legend { display: none; }
+            #top-hud {
+                top: 8px;
+                gap: 10px;
+                padding: 5px 12px;
+            }
+            .top-stat { min-width: 48px; }
+            .top-stat-label { font-size: 0.58rem; }
+            .top-stat-val { font-size: 0.88rem; }
+            #top-right-controls {
+                top: 8px;
+                right: 8px;
+                flex-direction: column;
+                gap: 4px;
+            }
+            .hud-btn {
+                padding: 5px 8px;
+                font-size: 0.68rem;
+            }
+            #minimap-container {
+                width: 96px;
+                height: 96px;
+                top: 8px;
+                left: 8px;
+                bottom: auto;
+                right: auto;
+            }
+            #bottom-hud {
+                bottom: 8px;
+                min-width: 240px;
+                max-width: 58vw;
+                padding: 6px 10px;
+            }
+            .champion-header { font-size: 0.66rem; margin-bottom: 4px; }
+            .skills-row { display: none; }
+            .stat-bar-bg { height: 14px; }
+            .stat-bar-text { font-size: 0.64rem; }
+        }
+
+        /* Mobil Sanal Joystick ve Aksiyon Butonları (Wild Rift Tarzı) */
+        #mobile-controls {
+            display: none;
+            position: absolute;
+            inset: 0;
+            pointer-events: none;
+            z-index: 18;
+        }
+
+        @media (pointer: coarse), (max-width: 900px) {
+            #mobile-controls { display: block; }
+            .skills-row { display: none; }
+        }
+
+        #joystick-zone {
+            position: absolute;
+            bottom: 24px;
+            left: 22px;
+            width: 132px;
+            height: 132px;
+            border-radius: 50%;
+            background: rgba(12, 24, 33, 0.45);
+            border: 2px solid rgba(200, 170, 110, 0.45);
+            box-shadow: inset 0 0 18px rgba(0, 0, 0, 0.5);
+            pointer-events: auto;
+            touch-action: none;
+        }
+
+        #joystick-knob {
+            position: absolute;
+            top: 50%;
+            left: 50%;
+            width: 54px;
+            height: 54px;
+            margin-top: -27px;
+            margin-left: -27px;
+            border-radius: 50%;
+            background: radial-gradient(circle, #c8aa6e 0%, #785a28 100%);
+            border: 2px solid #fffbeb;
+            box-shadow: 0 4px 14px rgba(0, 0, 0, 0.7);
+            transition: transform 0.04s linear;
+        }
+
+        #mobile-action-cluster {
+            position: absolute;
+            bottom: 20px;
+            right: 18px;
+            width: 195px;
+            height: 195px;
+            pointer-events: none;
+        }
+
+        .mob-btn {
+            position: absolute;
+            border-radius: 50%;
+            border: 2px solid #c8aa6e;
+            background: radial-gradient(circle, #182e3f 0%, #0b1620 100%);
+            color: #f8fafc;
+            display: flex;
+            flex-direction: column;
+            justify-content: center;
+            align-items: center;
+            box-shadow: 0 6px 16px rgba(0, 0, 0, 0.75);
+            pointer-events: auto;
+            touch-action: manipulation;
+            overflow: hidden;
+        }
+
+        .mob-btn:active {
+            transform: scale(0.92);
+            border-color: #38bdf8;
+        }
+
+        #mob-atk-btn {
+            bottom: 4px;
+            right: 4px;
+            width: 74px;
+            height: 74px;
+            border-color: #ef4444;
+            background: radial-gradient(circle, #7f1d1d 0%, #3b0a0a 100%);
+            font-size: 1.5rem;
+        }
+
+        #mob-skill-Q { bottom: 6px; right: 94px; width: 52px; height: 52px; }
+        #mob-skill-W { bottom: 64px; right: 86px; width: 52px; height: 52px; }
+        #mob-skill-E { bottom: 102px; right: 34px; width: 52px; height: 52px; }
+        #mob-skill-R { bottom: 132px; right: -2px; width: 56px; height: 56px; border-color: #facc15; }
+
+        .mob-skill-icon { font-size: 1.25rem; line-height: 1; }
+        .mob-skill-tag { font-size: 0.58rem; font-weight: 800; color: #c8aa6e; }
+        .mob-cd-overlay {
+            position: absolute;
+            inset: 0;
+            background: rgba(5, 10, 15, 0.84);
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            font-size: 0.9rem;
+            font-weight: 800;
+            color: #fff;
+        }
+    </style>
+</head>
+<body>
+
+<div id="game-wrapper">
+    <canvas id="three-canvas"></canvas>
+
+    <!-- Yüzen Hasar / Altın Metinleri -->
+    <div id="floating-texts-layer"></div>
+
+    <!-- Üst Skor ve Dalga HUD -->
+    <div id="top-hud">
+        <div class="top-stat">
+            <span class="top-stat-label">K / D / CS</span>
+            <span class="top-stat-val" id="hud-kda">0 / 0 / 0</span>
+        </div>
+        <div class="top-divider"></div>
+        <div class="top-stat">
+            <span class="top-stat-label">DALGA</span>
+            <span class="top-stat-val" id="hud-wave">1</span>
+        </div>
+        <div class="top-divider"></div>
+        <div class="top-stat">
+            <span class="top-stat-label">ALTIN</span>
+            <span class="top-stat-val" id="hud-gold" style="color:#facc15;">500</span>
+        </div>
+    </div>
+
+    <!-- Sağ Üst Ses & Kamera Butonları -->
+    <div id="top-right-controls">
+        <button id="cam-lock-btn" class="hud-btn">📷 KAMERA: KİLİTLİ</button>
+        <button id="sound-btn" class="hud-btn">🔊 SES: AÇIK</button>
+    </div>
+
+    <!-- Canlanma (Respawn) Uyarısı -->
+    <div id="respawn-banner" class="hidden">ŞAMPİYON KATLEDİLDİ! Canlanma: <span id="respawn-timer">5.0</span>s</div>
+
+    <!-- Sol Alt Kontrol İpuçları -->
+    <div id="controls-legend">
+        <div><strong>Sağ Tık:</strong> Hareket Et / Saldır</div>
+        <div><strong>A + Sol Tık:</strong> Saldırı Hareketi (Attack Move)</div>
+        <div id="legend-qe"><strong>Q:</strong> Şok Oku &nbsp;|&nbsp; <strong>W:</strong> Avcı Kalkanı</div>
+        <div id="legend-er"><strong>E:</strong> Çevik Atılma &nbsp;|&nbsp; <strong>R:</strong> Avcının Hiddeti</div>
+        <div><strong>Space:</strong> Kamerayı Merkeze Kilitle &nbsp;|&nbsp; <strong>Ekran Kenarı:</strong> Kamera Kaydır</div>
+    </div>
+
+    <!-- Alt Orta LoL Şampiyon Paneli -->
+    <div id="bottom-hud">
+        <div class="champion-header">
+            <span id="hud-champ-title">🏹 SOVA - İZCİ AVCI (Sv. <span id="hud-level">1</span>)</span>
+            <span id="hud-atk-stats" style="color:#94a3b8;">SG: 68 | YG: 85</span>
+        </div>
+
+        <div class="skills-row">
+            <div class="skill-slot" id="slot-Q" data-key="Q">
+                <span class="skill-mana-cost" id="mana-Q">40</span>
+                <span class="skill-icon" id="icon-Q">⚡</span>
+                <span class="skill-key">Q</span>
+                <div class="skill-cd-overlay hidden" id="cd-Q"></div>
+            </div>
+            <div class="skill-slot" id="slot-W" data-key="W">
+                <span class="skill-mana-cost" id="mana-W">50</span>
+                <span class="skill-icon" id="icon-W">🦅</span>
+                <span class="skill-key">W</span>
+                <div class="skill-cd-overlay hidden" id="cd-W"></div>
+            </div>
+            <div class="skill-slot" id="slot-E" data-key="E">
+                <span class="skill-mana-cost" id="mana-E">45</span>
+                <span class="skill-icon" id="icon-E">💨</span>
+                <span class="skill-key">E</span>
+                <div class="skill-cd-overlay hidden" id="cd-E"></div>
+            </div>
+            <div class="skill-slot" id="slot-R" data-key="R">
+                <span class="skill-mana-cost" id="mana-R">100</span>
+                <span class="skill-icon" id="icon-R">🏹</span>
+                <span class="skill-key">R</span>
+                <div class="skill-cd-overlay hidden" id="cd-R"></div>
+            </div>
+        </div>
+
+        <div class="bars-container">
+            <div class="stat-bar-bg">
+                <div class="stat-bar-fill" id="hp-fill"></div>
+                <div id="shield-fill"></div>
+                <div class="stat-bar-text" id="hp-text">650 / 650</div>
+            </div>
+            <div class="stat-bar-bg">
+                <div class="stat-bar-fill" id="mana-fill"></div>
+                <div class="stat-bar-text" id="mana-text">400 / 400</div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Sağ Alt Mini Harita -->
+    <div id="minimap-container" title="Kamerayı yönlendirmek için tıkla">
+        <canvas id="minimap-canvas" width="170" height="170"></canvas>
+    </div>
+
+    <!-- Mobil Sanal Joystick & Wild Rift Tarzı Yetenek Tuşları -->
+    <div id="mobile-controls">
+        <div id="joystick-zone">
+            <div id="joystick-knob"></div>
+        </div>
+        <div id="mobile-action-cluster">
+            <button class="mob-btn" id="mob-atk-btn" title="Saldır">⚔️</button>
+            <button class="mob-btn" id="mob-skill-Q" data-key="Q">
+                <span class="mob-skill-icon" id="mob-icon-Q">⚡</span>
+                <span class="mob-skill-tag">Q</span>
+                <div class="mob-cd-overlay hidden" id="mob-cd-Q"></div>
+            </button>
+            <button class="mob-btn" id="mob-skill-W" data-key="W">
+                <span class="mob-skill-icon" id="mob-icon-W">🦅</span>
+                <span class="mob-skill-tag">W</span>
+                <div class="mob-cd-overlay hidden" id="mob-cd-W"></div>
+            </button>
+            <button class="mob-btn" id="mob-skill-E" data-key="E">
+                <span class="mob-skill-icon" id="mob-icon-E">💨</span>
+                <span class="mob-skill-tag">E</span>
+                <div class="mob-cd-overlay hidden" id="mob-cd-E"></div>
+            </button>
+            <button class="mob-btn" id="mob-skill-R" data-key="R">
+                <span class="mob-skill-icon" id="mob-icon-R">🏹</span>
+                <span class="mob-skill-tag">R</span>
+                <div class="mob-cd-overlay hidden" id="mob-cd-R"></div>
+            </button>
+        </div>
+    </div>
+
+    <!-- KYR Animasyonlu Açılış Ekranı -->
+    <div id="intro-splash">
+        <div class="kyr-emblem-wrap">
+            <div class="kyr-ring-outer"></div>
+            <div class="kyr-ring-inner"></div>
+            <div class="kyr-logo-text">KYR</div>
+        </div>
+        <div class="kyr-studio-sub">KYR INTERACTIVE PRESENTS</div>
+        <div class="kyr-loader-bar">
+            <div class="kyr-loader-fill"></div>
+        </div>
+    </div>
+
+    <!-- Başlangıç / Karakter Seçim Ekranı -->
+    <div id="start-screen" class="overlay-modal">
+        <div style="font-size:0.85rem; letter-spacing:3px; color:#38bdf8; font-weight:800; margin-bottom:4px;">LEAGUE OF GUARDIANS (LoG)</div>
+        <h1>AJANINI SEÇ</h1>
+        <p style="margin-bottom: 16px;">
+            League of Guardians arenasına hoş geldin! Her ajanın farklı yetenekleri, bekleme süreleri ve savaş tarzı vardır.
+        </p>
+
+        <div class="agent-grid" id="agent-selection-grid">
+            <!-- SOVA -->
+            <div class="agent-card selected" data-agent="SOVA">
+                <div class="agent-card-header">
+                    <span class="agent-name">🏹 SOVA</span>
+                    <span class="agent-role">Öncü / Nişancı</span>
+                </div>
+                <div class="agent-stats-mini">Can: 650 | Hız: 9.2 | Menzil: Uzun</div>
+                <div class="agent-skill-list">
+                    <div class="agent-skill-item"><span><strong>Q:</strong> Şok Oku</span><span class="agent-skill-cd">4.5s</span></div>
+                    <div class="agent-skill-item"><span><strong>W:</strong> Avcı Kalkanı + Hız</span><span class="agent-skill-cd">9.0s</span></div>
+                    <div class="agent-skill-item"><span><strong>E:</strong> Çevik Atılma</span><span class="agent-skill-cd">7.5s</span></div>
+                    <div class="agent-skill-item"><span><strong>R:</strong> Avcının Hiddeti</span><span class="agent-skill-cd">18.0s</span></div>
+                </div>
+            </div>
+
+            <!-- CLOVE -->
+            <div class="agent-card" data-agent="CLOVE">
+                <div class="agent-card-header">
+                    <span class="agent-name">🦋 CLOVE</span>
+                    <span class="agent-role" style="color:#f472b6; background:rgba(244,114,182,0.18);">Kontrol Uzmanı</span>
+                </div>
+                <div class="agent-stats-mini">Can: 690 | Hız: 9.0 | Can Çalma</div>
+                <div class="agent-skill-list">
+                    <div class="agent-skill-item"><span><strong>Q:</strong> Karışım Küresi (Zayıflatır)</span><span class="agent-skill-cd">5.5s</span></div>
+                    <div class="agent-skill-item"><span><strong>W:</strong> Dinçlik Özü (+Can & Hız)</span><span class="agent-skill-cd">7.0s</span></div>
+                    <div class="agent-skill-item"><span><strong>E:</strong> Katakulli Sisi (Kalkan)</span><span class="agent-skill-cd">8.5s</span></div>
+                    <div class="agent-skill-item"><span><strong>R:</strong> Ölüm Tanımaz (Patlama)</span><span class="agent-skill-cd">15.0s</span></div>
+                </div>
+            </div>
+
+            <!-- JETT -->
+            <div class="agent-card" data-agent="JETT">
+                <div class="agent-card-header">
+                    <span class="agent-name">🌪️ JETT</span>
+                    <span class="agent-role" style="color:#38bdf8; background:rgba(56,189,248,0.18);">Düellocu</span>
+                </div>
+                <div class="agent-stats-mini">Can: 590 | Hız: 10.4 | Seri Yetenek</div>
+                <div class="agent-skill-list">
+                    <div class="agent-skill-item"><span><strong>Q:</strong> Keskin Bıçak (Hızlı)</span><span class="agent-skill-cd">3.0s</span></div>
+                    <div class="agent-skill-item"><span><strong>W:</strong> Duman Bulutu + Sürat</span><span class="agent-skill-cd">6.5s</span></div>
+                    <div class="agent-skill-item"><span><strong>E:</strong> Hafifle / Rüzgar Gibi</span><span class="agent-skill-cd">4.8s</span></div>
+                    <div class="agent-skill-item"><span><strong>R:</strong> Keskin Fırtına (Bıçak Yağmuru)</span><span class="agent-skill-cd">14.0s</span></div>
+                </div>
+            </div>
+        </div>
+
+        <button id="start-game-btn" class="primary-moba-btn">SAVAŞA BAŞLA</button>
+    </div>
+
+    <!-- Zafer / Yenilgi Ekranı -->
+    <div id="end-screen" class="overlay-modal hidden">
+        <h1 id="end-title">ZAFER!</h1>
+        <p id="end-desc">Düşman Nexus'u yerle bir edildi!</p>
+        <button id="restart-game-btn" class="primary-moba-btn">YENİDEN OYNA</button>
+    </div>
+</div>
+
+<script>
+/**
+ * VADİ MUHAFIZI 3D - İzometrik MOBA Aksiyon Oyunu
+ * Three.js (Prosedürel 3D Modeller & Efektler) + Web Audio API (Prosedürel Ses Sentezi)
+ */
+
+// ==========================================
+// 1. WEB AUDIO API - PROSEDÜREL MOBA SES MOTORU
+// ==========================================
+class MobaAudio {
+    constructor() {
+        this.ctx = null;
+        this.muted = false;
+    }
+
+    init() {
+        if (!this.ctx) {
+            const AudioCtx = window.AudioContext || window.webkitAudioContext;
+            this.ctx = new AudioCtx();
+        }
+        if (this.ctx.state === 'suspended') {
+            this.ctx.resume();
+        }
+    }
+
+    toggleMute() {
+        this.muted = !this.muted;
+        return this.muted;
+    }
+
+    playTone(freqStart, freqEnd, type, duration, vol = 0.15, delay = 0) {
+        if (this.muted || !this.ctx) return;
+        try {
+            const now = this.ctx.currentTime + delay;
+            const osc = this.ctx.createOscillator();
+            const gain = this.ctx.createGain();
+            osc.type = type;
+            osc.frequency.setValueAtTime(freqStart, now);
+            osc.frequency.exponentialRampToValueAtTime(Math.max(20, freqEnd), now + duration);
+
+            gain.gain.setValueAtTime(vol, now);
+            gain.gain.exponentialRampToValueAtTime(0.001, now + duration);
+
+            osc.connect(gain);
+            gain.connect(this.ctx.destination);
+            osc.start(now);
+            osc.stop(now + duration);
+        } catch (e) {}
+    }
+
+    playMoveClick(isAttack = false) {
+        if (isAttack) {
+            this.playTone(520, 260, 'sawtooth', 0.08, 0.09);
+        } else {
+            this.playTone(440, 680, 'sine', 0.07, 0.07);
+        }
+    }
+
+    playAutoAttack() {
+        this.playTone(360, 140, 'triangle', 0.14, 0.14);
+    }
+
+    playQSkill() {
+        this.playTone(620, 180, 'sawtooth', 0.28, 0.18);
+        this.playTone(900, 320, 'sine', 0.22, 0.12);
+    }
+
+    playWSkill() {
+        this.playTone(330, 660, 'sine', 0.35, 0.16);
+        this.playTone(495, 990, 'triangle', 0.35, 0.1, 0.05);
+    }
+
+    playESkill() {
+        this.playTone(880, 190, 'square', 0.2, 0.13);
+    }
+
+    playRSkillCast() {
+        this.playTone(180, 520, 'sawtooth', 0.45, 0.18);
+    }
+
+    playRSkillImpact() {
+        this.playTone(110, 32, 'sawtooth', 0.65, 0.32);
+        this.playTone(220, 55, 'square', 0.5, 0.22);
+    }
+
+    playGoldKill() {
+        this.playTone(987.77, 987.77, 'sine', 0.09, 0.12, 0);
+        this.playTone(1318.51, 1318.51, 'sine', 0.22, 0.14, 0.08);
+    }
+}
+
+const sfx = new MobaAudio();
+
+// ==========================================
+// 2. THREE.JS SAHNE, KAMERA VE HARİTA KURULUMU
+// ==========================================
+const wrapper = document.getElementById('game-wrapper');
+const canvas = document.getElementById('three-canvas');
+const scene = new THREE.Scene();
+scene.background = new THREE.Color(0x0b1922);
+scene.fog = new THREE.FogExp2(0x0b1922, 0.0085);
+
+const camera = new THREE.PerspectiveCamera(44, window.innerWidth / window.innerHeight, 0.5, 220);
+const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' });
+renderer.setSize(window.innerWidth, window.innerHeight);
+renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+renderer.shadowMap.enabled = true;
+renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+renderer.toneMapping = THREE.ACESFilmicToneMapping;
+renderer.toneMappingExposure = 1.15;
+renderer.outputEncoding = THREE.sRGBEncoding;
+
+// Işıklandırma (Sinematik Gün Batımı / Vadi Atmosferi)
+const ambientLight = new THREE.HemisphereLight(0xbae6fd, 0x1a2e22, 0.72);
+scene.add(ambientLight);
+
+const dirLight = new THREE.DirectionalLight(0xffedd5, 1.55);
+dirLight.position.set(35, 58, 30);
+dirLight.castShadow = true;
+dirLight.shadow.mapSize.width = 2048;
+dirLight.shadow.mapSize.height = 2048;
+dirLight.shadow.camera.near = 10;
+dirLight.shadow.camera.far = 160;
+const d = 65;
+dirLight.shadow.camera.left = -d;
+dirLight.shadow.camera.right = d;
+dirLight.shadow.camera.top = d;
+dirLight.shadow.camera.bottom = -d;
+dirLight.shadow.bias = -0.0005;
+scene.add(dirLight);
+
+// Sıcak karşı dolgu ışığı (Rim Light)
+const rimLight = new THREE.DirectionalLight(0x38bdf8, 0.45);
+rimLight.position.set(-40, 30, -35);
+scene.add(rimLight);
+
+// Prosedürel Sihirdar Vadisi Zemin + PBR Bump Dokusu
+function createArenaTextures() {
+    const c = document.createElement('canvas');
+    c.width = 2048;
+    c.height = 2048;
+    const ctx = c.getContext('2d');
+
+    const bumpCanvas = document.createElement('canvas');
+    bumpCanvas.width = 2048;
+    bumpCanvas.height = 2048;
+    const bCtx = bumpCanvas.getContext('2d');
+    bCtx.fillStyle = '#606060';
+    bCtx.fillRect(0, 0, 2048, 2048);
+
+    // Zengin orman çimeni tabanı
+    const grassGrad = ctx.createRadialGradient(1024, 1024, 150, 1024, 1024, 1300);
+    grassGrad.addColorStop(0, '#22472b');
+    grassGrad.addColorStop(1, '#122918');
+    ctx.fillStyle = grassGrad;
+    ctx.fillRect(0, 0, 2048, 2048);
+
+    // Mikro çimen ve toprak dokusu
+    for (let i = 0; i < 45000; i++) {
+        const x = Math.random() * 2048;
+        const y = Math.random() * 2048;
+        ctx.fillStyle = Math.random() > 0.5 ? 'rgba(42, 88, 52, 0.55)' : 'rgba(15, 36, 20, 0.55)';
+        ctx.fillRect(x, y, 4, 4);
+        bCtx.fillStyle = Math.random() > 0.5 ? '#757575' : '#4a4a4a';
+        bCtx.fillRect(x, y, 3, 3);
+    }
+
+    // Orta Koridor (Mid Lane) Arnavut Kaldırımı Taş Yolu
+    ctx.save();
+    ctx.strokeStyle = '#36322c';
+    ctx.lineWidth = 360;
+    ctx.lineCap = 'round';
+    ctx.beginPath();
+    ctx.moveTo(180, 1868);
+    ctx.lineTo(1868, 180);
+    ctx.stroke();
+
+    ctx.strokeStyle = '#524b42';
+    ctx.lineWidth = 300;
+    ctx.beginPath();
+    ctx.moveTo(180, 1868);
+    ctx.lineTo(1868, 180);
+    ctx.stroke();
+
+    // Taş plakalar (Paving Stones) & Kabartma (Bump)
+    for (let t = 0.08; t <= 0.92; t += 0.012) {
+        const cx = 180 + (1868 - 180) * t;
+        const cy = 1868 + (180 - 1868) * t;
+        for (let s = -4; s <= 4; s++) {
+            const ox = cx + s * 24 + (Math.random() - 0.5) * 10;
+            const oy = cy + s * 24 + (Math.random() - 0.5) * 10;
+            ctx.fillStyle = Math.random() > 0.4 ? '#635b50' : '#474139';
+            ctx.beginPath();
+            ctx.arc(ox, oy, 11 + Math.random() * 6, 0, Math.PI * 2);
+            ctx.fill();
+
+            bCtx.fillStyle = '#c8c8c8';
+            bCtx.beginPath();
+            bCtx.arc(ox, oy, 10, 0, Math.PI * 2);
+            bCtx.fill();
+        }
+    }
+
+    // Nehir Yatağı (Derin su geçişi)
+    const riverGrad = ctx.createLinearGradient(240, 240, 1808, 1808);
+    riverGrad.addColorStop(0, 'rgba(8, 51, 68, 0.85)');
+    riverGrad.addColorStop(0.5, 'rgba(14, 116, 144, 0.78)');
+    riverGrad.addColorStop(1, 'rgba(8, 51, 68, 0.85)');
+    ctx.strokeStyle = riverGrad;
+    ctx.lineWidth = 190;
+    ctx.beginPath();
+    ctx.moveTo(200, 200);
+    ctx.lineTo(1848, 1848);
+    ctx.stroke();
+
+    bCtx.strokeStyle = '#181818';
+    bCtx.lineWidth = 190;
+    bCtx.beginPath();
+    bCtx.moveTo(200, 200);
+    bCtx.lineTo(1848, 1848);
+    bCtx.stroke();
+
+    // Üs Platformları (Runik Taş Zemin)
+    ctx.fillStyle = '#1e293b';
+    ctx.beginPath();
+    ctx.arc(220, 1828, 270, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.strokeStyle = '#38bdf8';
+    ctx.lineWidth = 8;
+    ctx.stroke();
+
+    ctx.fillStyle = '#3b1515';
+    ctx.beginPath();
+    ctx.arc(1828, 220, 270, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.strokeStyle = '#f87171';
+    ctx.lineWidth = 8;
+    ctx.stroke();
+    ctx.restore();
+
+    const mapTex = new THREE.CanvasTexture(c);
+    mapTex.anisotropy = 16;
+    const bumpTex = new THREE.CanvasTexture(bumpCanvas);
+    bumpTex.anisotropy = 8;
+    return { mapTex, bumpTex };
+}
+
+const ARENA_SIZE = 120;
+const arenaTextures = createArenaTextures();
+const groundPlane = new THREE.Mesh(
+    new THREE.PlaneGeometry(ARENA_SIZE, ARENA_SIZE),
+    new THREE.MeshStandardMaterial({
+        map: arenaTextures.mapTex,
+        bumpMap: arenaTextures.bumpTex,
+        bumpScale: 0.35,
+        roughness: 0.88,
+        metalness: 0.05
+    })
+);
+groundPlane.rotation.x = -Math.PI / 2;
+groundPlane.receiveShadow = true;
+scene.add(groundPlane);
+
+// Yansımalı Nehir Su Yüzeyi (Dinamik Parıltı)
+const riverWater = new THREE.Mesh(
+    new THREE.PlaneGeometry(118, 11.2),
+    new THREE.MeshStandardMaterial({
+        color: 0x0e7490,
+        emissive: 0x083344,
+        emissiveIntensity: 0.32,
+        roughness: 0.14,
+        metalness: 0.85,
+        transparent: true,
+        opacity: 0.72
+    })
+);
+riverWater.rotation.x = -Math.PI / 2;
+riverWater.rotation.z = -Math.PI / 4;
+riverWater.position.y = 0.03;
+scene.add(riverWater);
+
+// Prosedürel Çevre Objeleri (Kayalar, Ağaçlar, Çalılar ve Engel Çarpışma Alanları)
+const obstacles = [];
+const foliageList = [];
+
+function buildEnvironment() {
+    const rockMat = new THREE.MeshStandardMaterial({ color: 0x475569, roughness: 0.85, metalness: 0.12 });
+    const treeTrunkMat = new THREE.MeshStandardMaterial({ color: 0x422006, roughness: 0.92 });
+    const treeLeafMat = new THREE.MeshStandardMaterial({ color: 0x166534, roughness: 0.78 });
+    const treeLeafTopMat = new THREE.MeshStandardMaterial({ color: 0x22c55e, roughness: 0.72 });
+
+    // Koridor Kenar Kayaları / Orman Duvarları ve Çalılar
+    const wallCoords = [
+        { x: -24, z: -6, r: 5.5 }, { x: -34, z: 6, r: 6.0 }, { x: -16, z: -22, r: 5.2 },
+        { x: 24, z: 6, r: 5.5 }, { x: 34, z: -6, r: 6.0 }, { x: 16, z: 22, r: 5.2 },
+        { x: -46, z: 16, r: 6.5 }, { x: -16, z: 46, r: 6.5 },
+        { x: 46, z: -16, r: 6.5 }, { x: 16, z: -46, r: 6.5 },
+        { x: -36, z: -26, r: 7.0 }, { x: 36, z: 26, r: 7.0 }
+    ];
+
+    wallCoords.forEach(w => {
+        const rock = new THREE.Mesh(new THREE.DodecahedronGeometry(w.r, 2), rockMat);
+        rock.position.set(w.x, w.r * 0.42, w.z);
+        rock.scale.set(1.08, 0.62, 0.96);
+        rock.rotation.y = Math.random() * Math.PI;
+        rock.castShadow = true;
+        rock.receiveShadow = true;
+        scene.add(rock);
+        obstacles.push({ x: w.x, z: w.z, radius: w.r * 0.98, type: 'ROCK' });
+
+        // Ana kayanın etrafına yosunlu küçük destek kayaları ekle (Gerçekçilik)
+        for (let k = 0; k < 3; k++) {
+            const ang = (k / 3) * Math.PI * 2 + Math.random();
+            const subR = w.r * (0.35 + Math.random() * 0.18);
+            const sx = w.x + Math.cos(ang) * (w.r * 0.85);
+            const sz = w.z + Math.sin(ang) * (w.r * 0.85);
+            const subRock = new THREE.Mesh(new THREE.DodecahedronGeometry(subR, 1), rockMat);
+            subRock.position.set(sx, subR * 0.45, sz);
+            subRock.rotation.set(Math.random(), Math.random(), Math.random());
+            subRock.castShadow = true;
+            subRock.receiveShadow = true;
+            scene.add(subRock);
+            obstacles.push({ x: sx, z: sz, radius: subR * 0.92, type: 'ROCK' });
+        }
+
+        // Çok katmanlı organik çam ve meşe ağaçları
+        for (let t = 0; t < 3; t++) {
+            const tx = w.x + (Math.random() - 0.5) * w.r * 1.1;
+            const tz = w.z + (Math.random() - 0.5) * w.r * 1.1;
+            const baseH = w.r * 0.65;
+            const trunk = new THREE.Mesh(new THREE.CylinderGeometry(0.28, 0.52, 2.8, 8), treeTrunkMat);
+            trunk.position.set(tx, baseH + 1.3, tz);
+            trunk.castShadow = true;
+            trunk.receiveShadow = true;
+
+            const crownGroup = new THREE.Group();
+            crownGroup.position.set(tx, baseH + 2.6, tz);
+            const c1 = new THREE.Mesh(new THREE.ConeGeometry(2.2, 2.6, 8), treeLeafMat);
+            c1.position.y = 0.6;
+            c1.castShadow = true;
+            const c2 = new THREE.Mesh(new THREE.ConeGeometry(1.7, 2.4, 8), treeLeafTopMat);
+            c2.position.y = 1.9;
+            c2.castShadow = true;
+            const c3 = new THREE.Mesh(new THREE.ConeGeometry(1.1, 2.0, 8), treeLeafTopMat);
+            c3.position.y = 3.1;
+            c3.castShadow = true;
+
+            crownGroup.add(c1, c2, c3);
+            scene.add(trunk, crownGroup);
+            foliageList.push({ mesh: crownGroup, phase: Math.random() * Math.PI * 2 });
+        }
+    });
+
+    // Koridor Kenarı Gizlenme Çalıları (Katı çarpışma sınırına sahip yoğun çalı öbekleri)
+    const bushSpots = [
+        { x: -13, z: 5 }, { x: -10.5, z: 7.5 }, { x: 13, z: -5 }, { x: 10.5, z: -7.5 },
+        { x: -17, z: -2 }, { x: 17, z: 2 }
+    ];
+    bushSpots.forEach(b => {
+        const bushGroup = new THREE.Group();
+        bushGroup.position.set(b.x, 0, b.z);
+        for (let i = 0; i < 6; i++) {
+            const part = new THREE.Mesh(
+                new THREE.DodecahedronGeometry(0.85 + Math.random() * 0.4, 1),
+                i % 2 === 0 ? treeLeafMat : treeLeafTopMat
+            );
+            part.position.set((Math.random() - 0.5) * 1.15, 0.62 + Math.random() * 0.25, (Math.random() - 0.5) * 1.15);
+            part.castShadow = true;
+            part.receiveShadow = true;
+            bushGroup.add(part);
+        }
+        scene.add(bushGroup);
+        foliageList.push({ mesh: bushGroup, phase: Math.random() * Math.PI * 2 });
+        // Çalılar artık katı birer çarpışma engelidir (içinden geçilmez)
+        obstacles.push({ x: b.x, z: b.z, radius: 1.55, type: 'BUSH' });
+    });
+
+    // Koridor Kenarı Bağımsız Kaya Blokları (Siper ve Fiziksel Engel)
+    const standaloneRocks = [
+        { x: -19, z: 11, r: 1.85 }, { x: 19, z: -11, r: 1.85 },
+        { x: -8, z: -13, r: 1.65 }, { x: 8, z: 13, r: 1.65 },
+        { x: -29, z: 18, r: 2.2 }, { x: 29, z: -18, r: 2.2 }
+    ];
+    standaloneRocks.forEach(sr => {
+        const rock = new THREE.Mesh(new THREE.DodecahedronGeometry(sr.r, 2), rockMat);
+        rock.position.set(sr.x, sr.r * 0.52, sr.z);
+        rock.scale.set(1.15, 0.78, 0.95);
+        rock.rotation.set(0.2, Math.random() * Math.PI, 0.1);
+        rock.castShadow = true;
+        rock.receiveShadow = true;
+        scene.add(rock);
+        obstacles.push({ x: sr.x, z: sr.z, radius: sr.r * 0.96, type: 'ROCK' });
+    });
+
+    // Üs Meşaleleri ve Dinamik Nokta Işıkları (PointLight)
+    const torchSpots = [
+        { x: -36, z: 36, color: 0x38bdf8 },
+        { x: 36, z: -36, color: 0xf97316 }
+    ];
+    torchSpots.forEach(ts => {
+        const pillar = new THREE.Mesh(
+            new THREE.CylinderGeometry(0.45, 0.65, 3.2, 8),
+            rockMat
+        );
+        pillar.position.set(ts.x, 1.6, ts.z);
+        pillar.castShadow = true;
+        const flame = new THREE.Mesh(
+            new THREE.OctahedronGeometry(0.55, 1),
+            new THREE.MeshBasicMaterial({ color: ts.color })
+        );
+        flame.position.set(ts.x, 3.6, ts.z);
+        const pLight = new THREE.PointLight(ts.color, 1.8, 22);
+        pLight.position.set(ts.x, 4.2, ts.z);
+        scene.add(pillar, flame, pLight);
+    });
+}
+buildEnvironment();
+
+// ==========================================
+// 3. PROSEDÜREL KARAKTER, KULE VE NEXUS MODELLERİ
+// ==========================================
+const AGENT_CONFIGS = {
+    SOVA: {
+        title: '🏹 SOVA - İZCİ AVCI',
+        maxHp: 650, maxMana: 400, baseSpeed: 9.2, ad: 68, ap: 85, attackRange: 8.8, projColor: 0x38bdf8,
+        skills: {
+            Q: { name: 'Şok Oku', icon: '⚡', maxCd: 4.5, mana: 40, desc: 'Q: Şok Oku - Düz hatta yüksek elektrik hasarı veren ok fırlatır' },
+            W: { name: 'Avcı Kalkanı', icon: '🦅', maxCd: 9.0, mana: 50, desc: 'W: Avcı Kalkanı - Enerji kalkanı ve %45 Hareket Hızı kazandırır' },
+            E: { name: 'Çevik Atılma', icon: '💨', maxCd: 7.5, mana: 45, desc: 'E: Çevik Atılma - İleri atılır, yol üzerindeki düşmanlara hasar verir ve yavaşlatır' },
+            R: { name: 'Avcının Hiddeti', icon: '🏹', maxCd: 18.0, mana: 100, desc: 'R: Avcının Hiddeti - Seçilen alana enerji patlaması indirir ve 1.5sn sersemletir' }
+        }
+    },
+    CLOVE: {
+        title: '🦋 CLOVE - ÖLÜMSÜZ RUH',
+        maxHp: 690, maxMana: 430, baseSpeed: 9.0, ad: 62, ap: 96, attackRange: 8.2, projColor: 0xf472b6,
+        skills: {
+            Q: { name: 'Karışım Küresi', icon: '🔮', maxCd: 5.5, mana: 45, desc: 'Q: Karışım Küresi - Mor enerji küresi fırlatır, hasar verir ve düşmanı 2.5sn yavaşlatır' },
+            W: { name: 'Dinçlik Özü', icon: '💖', maxCd: 7.0, mana: 45, desc: 'W: Dinçlik Özü - Anında 130 Can yeniler ve %50 Hareket Hızı kazandırır' },
+            E: { name: 'Katakulli Sisi', icon: '🌫️', maxCd: 8.5, mana: 50, desc: 'E: Katakulli Sisi - Kısa mesafe süzülür ve güçlü gölge kalkanı kuşanır' },
+            R: { name: 'Ölüm Tanımaz', icon: '🦋', maxCd: 15.0, mana: 95, desc: 'R: Ölüm Tanımaz - Seçilen alanda kelebek patlaması yaratır, yüksek hasar verip can yeniler' }
+        }
+    },
+    JETT: {
+        title: '🌪️ JETT - RÜZGAR SUİKASTÇISI',
+        maxHp: 590, maxMana: 380, baseSpeed: 10.4, ad: 76, ap: 78, attackRange: 8.0, projColor: 0xe0f2fe,
+        skills: {
+            Q: { name: 'Keskin Bıçak', icon: '🗡️', maxCd: 3.0, mana: 30, desc: 'Q: Keskin Bıçak - Çok hızlı fırlatılan ve kısa bekleme süreli rüzgar bıçağı' },
+            W: { name: 'Duman Bulutu', icon: '☁️', maxCd: 6.5, mana: 40, desc: 'W: Duman Bulutu - Hafif kalkan ve %65 yüksek rüzgar hızı kazandırır' },
+            E: { name: 'Rüzgar Gibi', icon: '🌪️', maxCd: 4.8, mana: 35, desc: 'E: Rüzgar Gibi - Çok uzun ve hızlı atılma yapar, çarptığı düşmanları keser' },
+            R: { name: 'Keskin Fırtına', icon: '✨', maxCd: 14.0, mana: 90, desc: 'R: Keskin Fırtına - Seçilen bölgeye ölümcül bıçak fırtınası indirir' }
+        }
+    }
+};
+
+let selectedAgentKey = 'SOVA';
+
+function createChampionMesh(isPlayer = true, agentKey = 'SOVA') {
+    const group = new THREE.Group();
+
+    // Oyuncu Ajan Modelleri (SOVA, CLOVE, JETT)
+    if (isPlayer) {
+        const isClove = agentKey === 'CLOVE';
+        const isJett = agentKey === 'JETT';
+
+        const tunicColor = isClove ? 0x3b0764 : (isJett ? 0x0c4a6e : 0x172554);
+        const trimColor = isClove ? 0xf472b6 : (isJett ? 0xbae6fd : 0xf59e0b);
+        const furColor = isClove ? 0xfbcfe8 : (isJett ? 0xf8fafc : 0xe2e8f0);
+        const capeColor = isClove ? 0x831843 : (isJett ? 0x38bdf8 : 0x1e3a8a);
+        const hairColor = isClove ? 0xf472b6 : (isJett ? 0xf8fafc : 0xfde047);
+        const glowColor = isClove ? 0xf472b6 : (isJett ? 0x7dd3fc : 0x38bdf8);
+
+        const tunicMat = new THREE.MeshStandardMaterial({ color: tunicColor, roughness: 0.38, metalness: 0.45 });
+        const goldTrimMat = new THREE.MeshStandardMaterial({ color: trimColor, roughness: 0.25, metalness: 0.85 });
+        const furMat = new THREE.MeshStandardMaterial({ color: furColor, roughness: 0.92, metalness: 0.05 });
+        const capeMat = new THREE.MeshStandardMaterial({ color: capeColor, roughness: 0.78 });
+        const skinMat = new THREE.MeshStandardMaterial({ color: 0xf1c27d, roughness: 0.65 });
+        const hairMat = new THREE.MeshStandardMaterial({ color: hairColor, roughness: 0.48 });
+        const bowGlowMat = new THREE.MeshBasicMaterial({ color: glowColor });
+
+        // Taktiksel Botlar ve Bacaklar
+        const leftLeg = new THREE.Mesh(new THREE.CylinderGeometry(0.14, 0.12, 0.78, 8), tunicMat);
+        leftLeg.position.set(-0.2, 0.42, 0);
+        leftLeg.castShadow = true;
+        const rightLeg = new THREE.Mesh(new THREE.CylinderGeometry(0.14, 0.12, 0.78, 8), tunicMat);
+        rightLeg.position.set(0.2, 0.42, 0);
+        rightLeg.castShadow = true;
+        group.add(leftLeg, rightLeg);
+
+        // Gövde Zırhı
+        const torso = new THREE.Group();
+        torso.position.y = 1.18;
+        const chest = new THREE.Mesh(new THREE.CylinderGeometry(0.45, 0.34, 0.94, 10), tunicMat);
+        chest.castShadow = true;
+        const belt = new THREE.Mesh(new THREE.CylinderGeometry(0.37, 0.37, 0.14, 10), goldTrimMat);
+        belt.position.y = -0.35;
+        const chestCore = new THREE.Mesh(new THREE.OctahedronGeometry(0.12, 0), bowGlowMat);
+        chestCore.position.set(0, 0.15, 0.38);
+        torso.add(chest, belt, chestCore);
+
+        // Omuz Yakası / Atkı
+        const furCollar = new THREE.Mesh(new THREE.TorusGeometry(0.44, 0.15, 8, 16), furMat);
+        furCollar.rotation.x = Math.PI / 2;
+        furCollar.position.set(0, 0.44, -0.02);
+        furCollar.castShadow = true;
+        torso.add(furCollar);
+
+        // Pelerin / Kelebek Kanadı / Rüzgar Atkısı
+        const cape = new THREE.Mesh(new THREE.BoxGeometry(isClove ? 0.95 : 0.76, 1.08, 0.06), capeMat);
+        cape.position.set(0, -0.06, -0.34);
+        cape.rotation.x = 0.18;
+        cape.castShadow = true;
+        torso.add(cape);
+
+        if (agentKey === 'SOVA') {
+            const quiver = new THREE.Mesh(new THREE.CylinderGeometry(0.11, 0.08, 0.85, 8), goldTrimMat);
+            quiver.position.set(-0.22, 0.25, -0.38);
+            quiver.rotation.z = -0.35;
+            quiver.rotation.x = 0.2;
+            torso.add(quiver);
+        }
+
+        // Baş ve Saç Stili
+        const head = new THREE.Mesh(new THREE.SphereGeometry(0.28, 14, 14), skinMat);
+        head.position.y = 0.74;
+        head.castShadow = true;
+
+        const hairTop = new THREE.Mesh(new THREE.SphereGeometry(0.3, 12, 12), hairMat);
+        hairTop.position.set(0, 0.8, -0.06);
+        hairTop.scale.set(1.02, 0.95, 1.15);
+        torso.add(head, hairTop);
+
+        if (isJett) {
+            // Jett'in beyaz topuzu
+            const bun = new THREE.Mesh(new THREE.SphereGeometry(0.18, 10, 10), hairMat);
+            bun.position.set(0, 1.04, -0.14);
+            torso.add(bun);
+        } else {
+            const hairBack = new THREE.Mesh(new THREE.ConeGeometry(0.26, 0.55, 8), hairMat);
+            hairBack.position.set(0, 0.62, -0.26);
+            hairBack.rotation.x = -0.35;
+            torso.add(hairBack);
+        }
+
+        if (agentKey === 'SOVA') {
+            const bionicEye = new THREE.Mesh(new THREE.CylinderGeometry(0.065, 0.065, 0.08, 12), bowGlowMat);
+            bionicEye.rotation.x = Math.PI / 2;
+            bionicEye.position.set(-0.11, 0.75, 0.25);
+            torso.add(bionicEye);
+        }
+
+        // Silah Pivotu (Sova: Yay | Clove: Kelebek Enerji Küresi | Jett: Rüzgar Kunaileri)
+        const weaponPivot = new THREE.Group();
+        weaponPivot.position.set(0.62, 0.22, 0.28);
+
+        if (agentKey === 'SOVA') {
+            const bowArc = new THREE.Mesh(
+                new THREE.TorusGeometry(0.75, 0.055, 8, 24, Math.PI * 0.88),
+                goldTrimMat
+            );
+            bowArc.rotation.z = -Math.PI * 0.44;
+            bowArc.rotation.y = Math.PI / 2;
+            bowArc.castShadow = true;
+            const bowString = new THREE.Mesh(new THREE.CylinderGeometry(0.015, 0.015, 1.45, 6), bowGlowMat);
+            bowString.position.set(0, 0, -0.18);
+            const shockArrow = new THREE.Mesh(new THREE.CylinderGeometry(0.025, 0.025, 1.25, 6), bowGlowMat);
+            shockArrow.rotation.x = Math.PI / 2;
+            shockArrow.position.set(0, 0, 0.35);
+            weaponPivot.add(bowArc, bowString, shockArrow);
+        } else if (isClove) {
+            const orb = new THREE.Mesh(new THREE.OctahedronGeometry(0.24, 1), bowGlowMat);
+            const ringOrb = new THREE.Mesh(new THREE.TorusGeometry(0.36, 0.03, 6, 18), goldTrimMat);
+            ringOrb.rotation.x = Math.PI / 3;
+            weaponPivot.add(orb, ringOrb);
+        } else if (isJett) {
+            for (let k = -1; k <= 1; k++) {
+                const kunai = new THREE.Mesh(new THREE.ConeGeometry(0.06, 0.55, 4), bowGlowMat);
+                kunai.rotation.x = Math.PI / 2;
+                kunai.position.set(k * 0.14, Math.abs(k) * 0.08, 0.2);
+                weaponPivot.add(kunai);
+            }
+        }
+        torso.add(weaponPivot);
+
+        group.add(torso);
+
+        // Alt Seçim Halkası
+        const ring = new THREE.Mesh(
+            new THREE.RingGeometry(0.75, 0.92, 32),
+            new THREE.MeshBasicMaterial({ color: glowColor, side: THREE.DoubleSide })
+        );
+        ring.rotation.x = -Math.PI / 2;
+        ring.position.y = 0.05;
+        group.add(ring);
+
+        // W/E Kalkan Küresi
+        const shieldSphere = new THREE.Mesh(
+            new THREE.SphereGeometry(1.38, 24, 24),
+            new THREE.MeshBasicMaterial({ color: glowColor, transparent: true, opacity: 0.28, wireframe: true })
+        );
+        shieldSphere.position.y = 1.2;
+        shieldSphere.visible = false;
+        group.add(shieldSphere);
+
+        group.userData = {
+            shieldMesh: shieldSphere,
+            leftLeg,
+            rightLeg,
+            torso,
+            cape,
+            weaponPivot,
+            walkPhase: 0,
+            attackAnim: 0
+        };
+        return group;
+    }
+
+    // Rakip Boss (Lord Malakor) Modeli
+    const armorColor = 0x7f1d1d;
+    const trimColor = 0xc084fc;
+    const capeColor = 0x450a0a;
+
+    const armorMat = new THREE.MeshStandardMaterial({ color: armorColor, roughness: 0.28, metalness: 0.72 });
+    const trimMat = new THREE.MeshStandardMaterial({ color: trimColor, roughness: 0.22, metalness: 0.88 });
+    const darkMetalMat = new THREE.MeshStandardMaterial({ color: 0x1e293b, roughness: 0.4, metalness: 0.75 });
+
+    // Bacaklar (Animasyonlu yürüyüş için ayrı pivotlar)
+    const leftLeg = new THREE.Mesh(new THREE.CylinderGeometry(0.14, 0.12, 0.75, 8), darkMetalMat);
+    leftLeg.position.set(-0.2, 0.42, 0);
+    leftLeg.castShadow = true;
+    const rightLeg = new THREE.Mesh(new THREE.CylinderGeometry(0.14, 0.12, 0.75, 8), darkMetalMat);
+    rightLeg.position.set(0.2, 0.42, 0);
+    rightLeg.castShadow = true;
+    group.add(leftLeg, rightLeg);
+
+    // Gövde Zırhı ve Göğüs Plakası
+    const torso = new THREE.Group();
+    torso.position.y = 1.18;
+    const chest = new THREE.Mesh(new THREE.CylinderGeometry(0.46, 0.34, 0.92, 10), armorMat);
+    chest.castShadow = true;
+    const belt = new THREE.Mesh(new THREE.CylinderGeometry(0.37, 0.37, 0.14, 10), trimMat);
+    belt.position.y = -0.35;
+    torso.add(chest, belt);
+
+    // Pelerin (Cape)
+    const cape = new THREE.Mesh(
+        new THREE.BoxGeometry(0.72, 1.05, 0.06),
+        new THREE.MeshStandardMaterial({ color: capeColor, roughness: 0.85 })
+    );
+    cape.position.set(0, -0.05, -0.34);
+    cape.rotation.x = 0.16;
+    cape.castShadow = true;
+    torso.add(cape);
+
+    // Omuzluklar (Katmanlı Zırh)
+    const shoulderGeo = new THREE.SphereGeometry(0.3, 12, 12);
+    const leftShoulder = new THREE.Mesh(shoulderGeo, trimMat);
+    leftShoulder.position.set(-0.56, 0.36, 0);
+    leftShoulder.scale.set(1.1, 0.85, 1.1);
+    const rightShoulder = new THREE.Mesh(shoulderGeo, trimMat);
+    rightShoulder.position.set(0.56, 0.36, 0);
+    rightShoulder.scale.set(1.1, 0.85, 1.1);
+    torso.add(leftShoulder, rightShoulder);
+
+    // Miğfer, Vizör ve Sorguç
+    const head = new THREE.Mesh(
+        new THREE.SphereGeometry(0.3, 14, 14),
+        darkMetalMat
+    );
+    head.position.y = 0.72;
+    head.castShadow = true;
+    const visor = new THREE.Mesh(
+        new THREE.BoxGeometry(0.36, 0.1, 0.16),
+        new THREE.MeshBasicMaterial({ color: 0xf43f5e })
+    );
+    visor.position.set(0, 0.72, 0.24);
+    const crest = new THREE.Mesh(new THREE.BoxGeometry(0.08, 0.28, 0.42), trimMat);
+    crest.position.set(0, 0.98, -0.04);
+    torso.add(head, visor, crest);
+
+    // Silah Kolu ve Parlayan Rünik Kılıç / Asa
+    const weaponPivot = new THREE.Group();
+    weaponPivot.position.set(0.66, 0.25, 0.1);
+    const blade = new THREE.Mesh(new THREE.BoxGeometry(0.1, 1.65, 0.18), trimMat);
+    blade.position.set(0, 0.55, 0.35);
+    blade.rotation.x = Math.PI / 3.5;
+    blade.castShadow = true;
+    const hilt = new THREE.Mesh(new THREE.BoxGeometry(0.38, 0.1, 0.14), darkMetalMat);
+    hilt.position.set(0, 0.1, 0.1);
+    hilt.rotation.x = Math.PI / 3.5;
+    weaponPivot.add(blade, hilt);
+    torso.add(weaponPivot);
+
+    group.add(torso);
+
+    // Alt Seçim Halkası
+    const ring = new THREE.Mesh(
+        new THREE.RingGeometry(0.75, 0.92, 32),
+        new THREE.MeshBasicMaterial({ color: 0xef4444, side: THREE.DoubleSide })
+    );
+    ring.rotation.x = -Math.PI / 2;
+    ring.position.y = 0.05;
+    group.add(ring);
+
+    // W Kalkan Küresi (Başlangıçta gizli)
+    const shieldSphere = new THREE.Mesh(
+        new THREE.SphereGeometry(1.38, 24, 24),
+        new THREE.MeshBasicMaterial({ color: 0x38bdf8, transparent: true, opacity: 0.28, wireframe: true })
+    );
+    shieldSphere.position.y = 1.2;
+    shieldSphere.visible = false;
+    group.add(shieldSphere);
+
+    group.userData = {
+        shieldMesh: shieldSphere,
+        leftLeg,
+        rightLeg,
+        torso,
+        cape,
+        weaponPivot,
+        walkPhase: 0,
+        attackAnim: 0
+    };
+
+    return group;
+}
+
+function createMinionMesh(team) {
+    const group = new THREE.Group();
+    const color = team === 'BLUE' ? 0x2563eb : 0xb91c1c;
+    const hoodMat = new THREE.MeshStandardMaterial({ color, roughness: 0.72 });
+    const metalMat = new THREE.MeshStandardMaterial({ color: 0x94a3b8, metalness: 0.75, roughness: 0.3 });
+
+    const cloak = new THREE.Mesh(new THREE.ConeGeometry(0.46, 1.15, 10), hoodMat);
+    cloak.position.y = 0.6;
+    cloak.castShadow = true;
+
+    const head = new THREE.Mesh(new THREE.SphereGeometry(0.22, 10, 10), new THREE.MeshStandardMaterial({ color: 0x1e293b }));
+    head.position.y = 1.24;
+
+    const eyes = new THREE.Mesh(
+        new THREE.BoxGeometry(0.24, 0.06, 0.1),
+        new THREE.MeshBasicMaterial({ color: team === 'BLUE' ? 0x38bdf8 : 0xfacc15 })
+    );
+    eyes.position.set(0, 1.25, 0.18);
+
+    const staff = new THREE.Mesh(new THREE.CylinderGeometry(0.04, 0.04, 1.35, 6), metalMat);
+    staff.position.set(0.42, 0.75, 0.15);
+    staff.rotation.x = 0.25;
+
+    group.add(cloak, head, eyes, staff);
+    group.userData = { walkPhase: Math.random() * 6 };
+    return group;
+}
+
+function createStructureMesh(team, isNexus = false) {
+    const group = new THREE.Group();
+    const baseColor = team === 'BLUE' ? 0x1d4ed8 : 0xb91c1c;
+    const crystalColor = team === 'BLUE' ? 0x38bdf8 : 0xf87171;
+    const stoneMat = new THREE.MeshStandardMaterial({ color: 0x334155, roughness: 0.78, metalness: 0.2 });
+    const trimMat = new THREE.MeshStandardMaterial({ color: 0x94a3b8, roughness: 0.35, metalness: 0.75 });
+
+    if (isNexus) {
+        const pedestal = new THREE.Mesh(new THREE.CylinderGeometry(2.5, 3.1, 1.1, 12), stoneMat);
+        pedestal.position.y = 0.55;
+        pedestal.castShadow = true;
+        pedestal.receiveShadow = true;
+
+        const ringBase = new THREE.Mesh(new THREE.TorusGeometry(2.1, 0.18, 8, 24), trimMat);
+        ringBase.rotation.x = Math.PI / 2;
+        ringBase.position.y = 1.15;
+
+        const crystal = new THREE.Mesh(
+            new THREE.OctahedronGeometry(1.65, 0),
+            new THREE.MeshStandardMaterial({ color: crystalColor, emissive: baseColor, emissiveIntensity: 0.75, roughness: 0.15, metalness: 0.3 })
+        );
+        crystal.position.y = 3.2;
+        crystal.castShadow = true;
+
+        const haloRing = new THREE.Mesh(new THREE.TorusGeometry(2.15, 0.09, 8, 32), trimMat);
+        haloRing.position.y = 3.2;
+        haloRing.rotation.x = Math.PI / 3;
+
+        group.add(pedestal, ringBase, crystal, haloRing);
+        group.userData.crystal = crystal;
+        group.userData.halo = haloRing;
+    } else {
+        // Detaylı Taş & Metal Savunma Kulesi
+        const base = new THREE.Mesh(new THREE.CylinderGeometry(1.45, 1.75, 1.2, 10), stoneMat);
+        base.position.y = 0.6;
+        base.castShadow = true;
+
+        const tower = new THREE.Mesh(new THREE.CylinderGeometry(0.95, 1.35, 3.8, 10), stoneMat);
+        tower.position.y = 3.0;
+        tower.castShadow = true;
+
+        const crown = new THREE.Mesh(new THREE.CylinderGeometry(1.25, 0.95, 0.7, 10), trimMat);
+        crown.position.y = 5.0;
+
+        const orb = new THREE.Mesh(
+            new THREE.OctahedronGeometry(0.78, 1),
+            new THREE.MeshStandardMaterial({ color: crystalColor, emissive: baseColor, emissiveIntensity: 0.9, roughness: 0.2 })
+        );
+        orb.position.y = 6.0;
+        group.add(base, tower, crown, orb);
+        group.userData.crystal = orb;
+    }
+    return group;
+}
+
+// Tıklama İmleç Halkası (Sağ Tık Animasyonu)
+const clickIndicator = new THREE.Mesh(
+    new THREE.RingGeometry(0.25, 0.75, 24),
+    new THREE.MeshBasicMaterial({ color: 0x22c55e, side: THREE.DoubleSide, transparent: true, opacity: 0 })
+);
+clickIndicator.rotation.x = -Math.PI / 2;
+clickIndicator.position.y = 0.06;
+scene.add(clickIndicator);
+let clickAnimTimer = 0;
+
+function triggerClickMarker(pos, isAttack = false) {
+    clickIndicator.position.set(pos.x, 0.06, pos.z);
+    clickIndicator.material.color.setHex(isAttack ? 0xef4444 : 0x22c55e);
+    clickIndicator.material.opacity = 0.95;
+    clickIndicator.scale.set(1.3, 1.3, 1.3);
+    clickAnimTimer = 0.45;
+}
+
+// ==========================================
+// 4. OYUN VARLIKLARI (ENTITIES) VE SAVAŞ SİSTEMİ
+// ==========================================
+const BLUE_SPAWN = new THREE.Vector3(-42, 0, 42);
+const RED_SPAWN = new THREE.Vector3(42, 0, -42);
+
+let gameRunning = false;
+let kills = 0, deaths = 0, cs = 0, gold = 500, waveNumber = 1;
+let waveTimer = 4;
+let attackMoveMode = false;
+
+// Oyuncu Şampiyonu Durumu
+const player = {
+    team: 'BLUE',
+    type: 'CHAMPION',
+    agentKey: 'SOVA',
+    name: 'Sova',
+    mesh: createChampionMesh(true, 'SOVA'),
+    pos: BLUE_SPAWN.clone(),
+    targetPos: null,
+    targetEnemy: null,
+    radius: 0.85,
+    hp: 650, maxHp: 650,
+    mana: 400, maxMana: 400,
+    shield: 0, shieldTimer: 0,
+    speedBoostTimer: 0,
+    speedMultiplier: 1.45,
+    baseSpeed: 9.2,
+    ad: 68, ap: 85,
+    attackRange: 8.8,
+    projColor: 0x38bdf8,
+    attackCooldown: 0,
+    attackInterval: 0.95,
+    level: 1, xp: 0,
+    dead: false, respawnTimer: 0,
+    dashVec: null, dashTime: 0,
+    dashSpeed: 28,
+    skills: {
+        Q: { cd: 0, maxCd: 4.5, mana: 40 },
+        W: { cd: 0, maxCd: 9.0, mana: 50 },
+        E: { cd: 0, maxCd: 7.5, mana: 45 },
+        R: { cd: 0, maxCd: 18.0, mana: 100 }
+    }
+};
+player.mesh.position.copy(player.pos);
+scene.add(player.mesh);
+
+function applyAgentSelection(agentKey) {
+    selectedAgentKey = agentKey;
+    const cfg = AGENT_CONFIGS[agentKey];
+    player.agentKey = agentKey;
+    player.name = agentKey;
+    player.maxHp = cfg.maxHp;
+    player.hp = cfg.maxHp;
+    player.maxMana = cfg.maxMana;
+    player.mana = cfg.maxMana;
+    player.baseSpeed = cfg.baseSpeed;
+    player.ad = cfg.ad;
+    player.ap = cfg.ap;
+    player.attackRange = cfg.attackRange;
+    player.projColor = cfg.projColor;
+
+    // 3D Karakter Modelini Yenile
+    scene.remove(player.mesh);
+    player.mesh = createChampionMesh(true, agentKey);
+    player.mesh.position.copy(player.pos);
+    scene.add(player.mesh);
+    player.hpBar = null;
+    attachHealthBar(player);
+
+    // Yetenek Süreleri ve HUD İkonlarını Güncelle
+    ['Q', 'W', 'E', 'R'].forEach(k => {
+        player.skills[k].cd = 0;
+        player.skills[k].maxCd = cfg.skills[k].maxCd;
+        player.skills[k].mana = cfg.skills[k].mana;
+
+        document.getElementById(`mana-${k}`).textContent = cfg.skills[k].mana;
+        document.getElementById(`icon-${k}`).textContent = cfg.skills[k].icon;
+        document.getElementById(`slot-${k}`).title = cfg.skills[k].desc;
+
+        const mobIcon = document.getElementById(`mob-icon-${k}`);
+        if (mobIcon) mobIcon.textContent = cfg.skills[k].icon;
+    });
+
+    document.getElementById('legend-qe').innerHTML = `<strong>Q:</strong> ${cfg.skills.Q.name} &nbsp;|&nbsp; <strong>W:</strong> ${cfg.skills.W.name}`;
+    document.getElementById('legend-er').innerHTML = `<strong>E:</strong> ${cfg.skills.E.name} &nbsp;|&nbsp; <strong>R:</strong> ${cfg.skills.R.name}`;
+}
+
+let entities = [];      // Tüm birimler (Şampiyonlar, Minyonlar, Kuleler, Nexus)
+let projectiles = [];   // Mermiler ve Skillshotlar
+let areaEffects = [];   // Ulti alanları & patlamalar
+let particles = [];     // 3D çarpışma kıvılcımları ve büyü parçacıkları
+
+// ==========================================
+// 5. ÇARPIŞMA, CAN BARI VE YÜZEN METİNLER
+// ==========================================
+function resolveObstacleCollision(pos, radius) {
+    let hitWall = false;
+    for (let pass = 0; pass < 3; pass++) {
+        for (let i = 0; i < obstacles.length; i++) {
+            const obs = obstacles[i];
+            const dx = pos.x - obs.x;
+            const dz = pos.z - obs.z;
+            const distSq = dx * dx + dz * dz;
+            const minDist = radius + obs.radius;
+            if (distSq < minDist * minDist) {
+                const dist = Math.sqrt(distSq) || 0.001;
+                const overlap = minDist - dist;
+                pos.x += (dx / dist) * overlap;
+                pos.z += (dz / dist) * overlap;
+                hitWall = true;
+            }
+        }
+    }
+    const bound = ARENA_SIZE / 2 - 2.5;
+    if (pos.x < -bound) { pos.x = -bound; hitWall = true; }
+    if (pos.x > bound) { pos.x = bound; hitWall = true; }
+    if (pos.z < -bound) { pos.z = -bound; hitWall = true; }
+    if (pos.z > bound) { pos.z = bound; hitWall = true; }
+    return hitWall;
+}
+
+function attachHealthBar(ent) {
+    const barGroup = new THREE.Group();
+    const width = ent.type === 'STRUCTURE' ? 3.2 : (ent.type === 'CHAMPION' || ent.type === 'BOSS' ? 2.1 : 1.15);
+    const height = ent.type === 'STRUCTURE' ? 0.34 : 0.22;
+    const yOffset = ent.type === 'STRUCTURE' ? (ent.isNexus ? 5.6 : 7.0) : 2.55;
+
+    const bg = new THREE.Mesh(
+        new THREE.PlaneGeometry(width + 0.1, height + 0.08),
+        new THREE.MeshBasicMaterial({ color: 0x050a0f, side: THREE.DoubleSide })
+    );
+    const fillColor = ent.team === 'BLUE' ? (ent === player ? 0x22c55e : 0x38bdf8) : 0xef4444;
+    const fill = new THREE.Mesh(
+        new THREE.PlaneGeometry(width, height),
+        new THREE.MeshBasicMaterial({ color: fillColor, side: THREE.DoubleSide })
+    );
+    fill.position.z = 0.01;
+    barGroup.add(bg, fill);
+    barGroup.position.y = yOffset;
+    ent.mesh.add(barGroup);
+    ent.hpBar = { group: barGroup, fill, width };
+}
+
+function updateEntityHpBar(ent) {
+    if (!ent.hpBar) return;
+    const ratio = Math.max(0, Math.min(1, ent.hp / ent.maxHp));
+    ent.hpBar.fill.scale.x = Math.max(0.001, ratio);
+    ent.hpBar.fill.position.x = -(1 - ratio) * (ent.hpBar.width * 0.5);
+}
+
+const floatingLayer = document.getElementById('floating-texts-layer');
+function spawnFloatingText(worldPos, text, color = '#ffffff') {
+    const v = worldPos.clone();
+    v.y += 2.6;
+    v.project(camera);
+    if (v.z > 1) return;
+    const x = (v.x * 0.5 + 0.5) * window.innerWidth;
+    const y = (-(v.y * 0.5) + 0.5) * window.innerHeight;
+
+    const el = document.createElement('div');
+    el.className = 'float-dmg';
+    el.textContent = text;
+    el.style.color = color;
+    el.style.left = `${x}px`;
+    el.style.top = `${y}px`;
+    floatingLayer.appendChild(el);
+    setTimeout(() => el.remove(), 860);
+}
+
+function spawnHitParticles(pos, colorHex, count = 10) {
+    for (let i = 0; i < count; i++) {
+        const mesh = new THREE.Mesh(
+            new THREE.OctahedronGeometry(0.14 + Math.random() * 0.12, 0),
+            new THREE.MeshBasicMaterial({ color: colorHex })
+        );
+        mesh.position.set(pos.x, 1.1 + Math.random() * 0.6, pos.z);
+        const angle = Math.random() * Math.PI * 2;
+        const speed = 3 + Math.random() * 6;
+        scene.add(mesh);
+        particles.push({
+            mesh,
+            vel: new THREE.Vector3(Math.cos(angle) * speed, 3 + Math.random() * 4, Math.sin(angle) * speed),
+            life: 0.45 + Math.random() * 0.25
+        });
+    }
+}
+
+// ==========================================
+// 6. HASAR, ÖLÜM, DALGA VE YAPI OLUŞTURMA
+// ==========================================
+function dealDamage(attacker, target, amount, isMagic = false, healPct = 0) {
+    if (!target || target.dead || target.hp <= 0) return;
+
+    let dmg = Math.round(amount);
+    if (target.shield && target.shield > 0) {
+        const absorbed = Math.min(target.shield, dmg);
+        target.shield -= absorbed;
+        dmg -= absorbed;
+        if (target.shield <= 0 && target.mesh.userData.shieldMesh) {
+            target.mesh.userData.shieldMesh.visible = false;
+        }
+    }
+
+    if (dmg > 0) {
+        target.hp -= dmg;
+        spawnFloatingText(target.pos, `-${dmg}`, isMagic ? '#38bdf8' : '#f87171');
+        spawnHitParticles(target.pos, isMagic ? 0x38bdf8 : 0xfbbf24, 7);
+    } else {
+        spawnFloatingText(target.pos, 'EMİLDİ', '#e2e8f0');
+    }
+
+    if (healPct > 0 && attacker && !attacker.dead) {
+        const healAmt = Math.round(amount * healPct);
+        attacker.hp = Math.min(attacker.maxHp, attacker.hp + healAmt);
+        spawnFloatingText(attacker.pos, `+${healAmt}`, '#4ade80');
+    }
+
+    updateEntityHpBar(target);
+
+    if (target.hp <= 0) {
+        handleEntityDeath(attacker, target);
+    }
+}
+
+function handleEntityDeath(killer, target) {
+    if (target.dead) return;
+    target.dead = true;
+    spawnHitParticles(target.pos, target.team === 'BLUE' ? 0x38bdf8 : 0xef4444, 22);
+
+    if (target === player) {
+        deaths++;
+        player.respawnTimer = 5.0;
+        player.targetPos = null;
+        player.targetEnemy = null;
+        player.dashVec = null;
+        player.mesh.visible = false;
+        document.getElementById('respawn-banner').classList.remove('hidden');
+        sfx.playRSkillImpact();
+        updateHUD();
+        return;
+    }
+
+    if (killer && killer.team === 'BLUE') {
+        if (target.type === 'MINION') {
+            cs++;
+            gold += 25;
+            gainPlayerXp(35);
+            spawnFloatingText(target.pos, '+25g', '#facc15');
+            sfx.playGoldKill();
+        } else if (target.type === 'BOSS' || target.type === 'STRUCTURE') {
+            kills++;
+            gold += 300;
+            gainPlayerXp(180);
+            spawnFloatingText(target.pos, '+300g', '#facc15');
+            sfx.playGoldKill();
+        }
+    }
+
+    scene.remove(target.mesh);
+
+    if (target.type === 'STRUCTURE' && target.isNexus) {
+        endGame(target.team === 'RED');
+        return;
+    }
+
+    if (target.type === 'BOSS') {
+        setTimeout(() => {
+            if (gameRunning) spawnEnemyBoss();
+        }, 14000);
+    }
+    updateHUD();
+}
+
+function gainPlayerXp(xpAmount) {
+    player.xp += xpAmount;
+    const needed = player.level * 120;
+    if (player.xp >= needed) {
+        player.xp -= needed;
+        player.level++;
+        player.maxHp += 65;
+        player.hp = Math.min(player.maxHp, player.hp + 120);
+        player.maxMana += 35;
+        player.mana = Math.min(player.maxMana, player.mana + 80);
+        player.ad += 8;
+        player.ap += 11;
+        spawnFloatingText(player.pos, `SEVİYE ${player.level}!`, '#facc15');
+    }
+}
+
+function spawnStructure(team, pos, isNexus) {
+    const mesh = createStructureMesh(team, isNexus);
+    mesh.position.copy(pos);
+    scene.add(mesh);
+    const ent = {
+        team,
+        type: 'STRUCTURE',
+        isNexus,
+        mesh,
+        pos: pos.clone(),
+        radius: isNexus ? 2.8 : 1.7,
+        hp: isNexus ? 2600 : 1400,
+        maxHp: isNexus ? 2600 : 1400,
+        ad: isNexus ? 110 : 88,
+        attackRange: isNexus ? 12.5 : 11.5,
+        attackCooldown: 0,
+        attackInterval: 1.35,
+        dead: false
+    };
+    attachHealthBar(ent);
+    entities.push(ent);
+}
+
+function spawnEnemyBoss() {
+    const mesh = createChampionMesh(false);
+    const spawnPos = new THREE.Vector3(33, 0, -33);
+    mesh.position.copy(spawnPos);
+    scene.add(mesh);
+    const boss = {
+        team: 'RED',
+        type: 'BOSS',
+        name: 'Lord Malakor',
+        mesh,
+        pos: spawnPos,
+        radius: 0.95,
+        hp: 1150 + waveNumber * 140,
+        maxHp: 1150 + waveNumber * 140,
+        speed: 7.4,
+        ad: 64 + waveNumber * 7,
+        attackRange: 6.5,
+        attackCooldown: 0,
+        attackInterval: 1.15,
+        stunTimer: 0,
+        slowTimer: 0,
+        dead: false
+    };
+    attachHealthBar(boss);
+    entities.push(boss);
+}
+
+function spawnMinion(team, offset) {
+    const base = team === 'BLUE' ? new THREE.Vector3(-37, 0, 37) : new THREE.Vector3(37, 0, -37);
+    const pos = base.clone().add(offset);
+    const mesh = createMinionMesh(team);
+    mesh.position.copy(pos);
+    scene.add(mesh);
+    const m = {
+        team,
+        type: 'MINION',
+        mesh,
+        pos,
+        radius: 0.55,
+        hp: 210 + waveNumber * 22,
+        maxHp: 210 + waveNumber * 22,
+        speed: 5.4,
+        ad: 18 + waveNumber * 2,
+        attackRange: 3.2,
+        attackCooldown: Math.random() * 0.5,
+        attackInterval: 1.2,
+        stunTimer: 0,
+        slowTimer: 0,
+        dead: false
+    };
+    attachHealthBar(m);
+    entities.push(m);
+}
+
+function spawnMinionWave() {
+    const offsets = [
+        new THREE.Vector3(-1.4, 0, -1.4),
+        new THREE.Vector3(0, 0, 0),
+        new THREE.Vector3(1.4, 0, 1.4)
+    ];
+    offsets.forEach(off => {
+        spawnMinion('BLUE', off);
+        spawnMinion('RED', off);
+    });
+}
+
+// ==========================================
+// 7. MERMİLER VE Q / W / E / R YETENEK SİSTEMİ
+// ==========================================
+function spawnProjectile(owner, targetOrDir, options) {
+    const {
+        speed = 24,
+        damage = 60,
+        color = 0x38bdf8,
+        radius = 0.35,
+        isSkillshot = false,
+        maxDist = 18,
+        isMagic = false,
+        slowDuration = 0,
+        healPct = 0
+    } = options;
+
+    const startPos = owner.pos.clone();
+    startPos.y = 1.25;
+
+    const geo = isSkillshot
+        ? new THREE.OctahedronGeometry(radius, 1)
+        : new THREE.SphereGeometry(radius, 10, 10);
+    const mat = new THREE.MeshBasicMaterial({ color });
+    const mesh = new THREE.Mesh(geo, mat);
+    mesh.position.copy(startPos);
+    scene.add(mesh);
+
+    let dir = new THREE.Vector3();
+    if (isSkillshot) {
+        dir.copy(targetOrDir).setY(0).normalize();
+    }
+
+    projectiles.push({
+        owner,
+        team: owner.team,
+        mesh,
+        pos: startPos,
+        target: isSkillshot ? null : targetOrDir,
+        dir,
+        speed,
+        damage,
+        radius,
+        isSkillshot,
+        traveled: 0,
+        maxDist,
+        isMagic,
+        slowDuration,
+        healPct
+    });
+}
+
+function castAbility(key, aimPoint) {
+    if (!gameRunning || player.dead) return;
+    const skill = player.skills[key];
+    if (!skill) return;
+
+    if (skill.cd > 0) {
+        spawnFloatingText(player.pos, 'Bekleme Süresinde!', '#94a3b8');
+        return;
+    }
+    if (player.mana < skill.mana) {
+        spawnFloatingText(player.pos, 'Yetersiz Mana!', '#60a5fa');
+        return;
+    }
+
+    player.mana -= skill.mana;
+    skill.cd = skill.maxCd;
+
+    const dir = new THREE.Vector3().subVectors(aimPoint, player.pos);
+    dir.y = 0;
+    if (dir.lengthSq() < 0.001) dir.set(1, 0, -1);
+    dir.normalize();
+    player.mesh.rotation.y = Math.atan2(dir.x, dir.z);
+
+    const agent = player.agentKey;
+
+    if (key === 'Q') {
+        sfx.playQSkill();
+        if (agent === 'SOVA') {
+            spawnProjectile(player, dir, {
+                speed: 32,
+                damage: 115 + player.ap * 0.9,
+                color: 0x38bdf8,
+                radius: 0.48,
+                isSkillshot: true,
+                maxDist: 23,
+                isMagic: true
+            });
+        } else if (agent === 'CLOVE') {
+            spawnProjectile(player, dir, {
+                speed: 26,
+                damage: 105 + player.ap * 0.95,
+                color: 0xf472b6,
+                radius: 0.56,
+                isSkillshot: true,
+                maxDist: 20,
+                isMagic: true,
+                slowDuration: 2.5
+            });
+        } else if (agent === 'JETT') {
+            spawnProjectile(player, dir, {
+                speed: 38,
+                damage: 95 + player.ad * 0.95,
+                color: 0xe0f2fe,
+                radius: 0.4,
+                isSkillshot: true,
+                maxDist: 21,
+                isMagic: false
+            });
+        }
+    } else if (key === 'W') {
+        sfx.playWSkill();
+        if (agent === 'SOVA') {
+            player.shield = 165 + player.ap * 0.6;
+            player.shieldTimer = 4.0;
+            player.speedBoostTimer = 3.2;
+            player.speedMultiplier = 1.45;
+            spawnFloatingText(player.pos, 'AVCI KALKANI!', '#38bdf8');
+        } else if (agent === 'CLOVE') {
+            const heal = 130 + Math.round(player.ap * 0.5);
+            player.hp = Math.min(player.maxHp, player.hp + heal);
+            player.speedBoostTimer = 3.5;
+            player.speedMultiplier = 1.5;
+            spawnFloatingText(player.pos, `+${heal} DİNÇLİK!`, '#f472b6');
+        } else if (agent === 'JETT') {
+            player.shield = 110;
+            player.shieldTimer = 2.8;
+            player.speedBoostTimer = 3.0;
+            player.speedMultiplier = 1.65;
+            spawnFloatingText(player.pos, 'RÜZGAR HIZI!', '#bae6fd');
+        }
+        player.mesh.userData.shieldMesh.visible = true;
+    } else if (key === 'E') {
+        sfx.playESkill();
+        player.dashVec = dir.clone();
+        player.dashTime = agent === 'JETT' ? 0.28 : 0.22;
+        player.dashSpeed = agent === 'JETT' ? 38 : 29;
+        player.targetPos = null;
+        if (agent === 'CLOVE') {
+            player.shield = Math.max(player.shield, 145);
+            player.shieldTimer = 3.5;
+            player.mesh.userData.shieldMesh.visible = true;
+            spawnFloatingText(player.pos, 'GÖLGE KALKANI!', '#f472b6');
+        }
+    } else if (key === 'R') {
+        sfx.playRSkillCast();
+        const castPos = aimPoint.clone();
+        const dist = castPos.distanceTo(player.pos);
+        if (dist > 22) {
+            castPos.copy(player.pos).addScaledVector(dir, 22);
+        }
+        castPos.y = 0.08;
+
+        const ultColor = agent === 'CLOVE' ? 0xf472b6 : (agent === 'JETT' ? 0xbae6fd : 0x38bdf8);
+        const radius = agent === 'CLOVE' ? 6.2 : 5.4;
+        const delay = agent === 'JETT' ? 0.48 : 0.72;
+
+        const ring = new THREE.Mesh(
+            new THREE.RingGeometry(0.3, radius, 36),
+            new THREE.MeshBasicMaterial({ color: ultColor, side: THREE.DoubleSide, transparent: true, opacity: 0.72 })
+        );
+        ring.rotation.x = -Math.PI / 2;
+        ring.position.copy(castPos);
+        scene.add(ring);
+
+        areaEffects.push({
+            mesh: ring,
+            pos: castPos,
+            radius,
+            timer: delay,
+            maxTimer: delay,
+            damage: 210 + player.ap * 1.35,
+            stunDuration: agent === 'SOVA' ? 1.5 : 0.6,
+            healPct: agent === 'CLOVE' ? 0.45 : 0,
+            color: ultColor
+        });
+    }
+    updateHUD();
+}
+
+// ==========================================
+// 8. YAPAY ZEKA, FİZİK VE PROJEKTİL GÜNCELLEMELERİ
+// ==========================================
+function updatePlayer(dt) {
+    if (player.dead) {
+        player.respawnTimer -= dt;
+        document.getElementById('respawn-timer').textContent = Math.max(0, player.respawnTimer).toFixed(1);
+        if (player.respawnTimer <= 0) {
+            player.dead = false;
+            player.hp = player.maxHp;
+            player.mana = player.maxMana;
+            player.pos.copy(BLUE_SPAWN);
+            player.mesh.position.copy(player.pos);
+            player.mesh.visible = true;
+            updateEntityHpBar(player);
+            document.getElementById('respawn-banner').classList.add('hidden');
+            spawnFloatingText(player.pos, 'YENİDEN DOĞDU!', '#38bdf8');
+        }
+        return;
+    }
+
+    // Pasif Can & Mana Yenilenmesi
+    player.hp = Math.min(player.maxHp, player.hp + 4.5 * dt);
+    player.mana = Math.min(player.maxMana, player.mana + 11 * dt);
+    updateEntityHpBar(player);
+
+    // Kalkan & Hız Süreleri
+    if (player.shieldTimer > 0) {
+        player.shieldTimer -= dt;
+        if (player.shieldTimer <= 0) {
+            player.shield = 0;
+            player.mesh.userData.shieldMesh.visible = false;
+        }
+    }
+    if (player.speedBoostTimer > 0) {
+        player.speedBoostTimer -= dt;
+    }
+
+    // Atılma (Dash - E Yeteneği)
+    if (player.dashTime > 0 && player.dashVec) {
+        player.dashTime -= dt;
+        player.pos.addScaledVector(player.dashVec, player.dashSpeed * dt);
+        const hitWall = resolveObstacleCollision(player.pos, player.radius);
+        player.mesh.position.copy(player.pos);
+
+        // Yol üzerindeki düşmanlara hasar ve yavaşlatma
+        entities.forEach(ent => {
+            if (!ent.dead && ent.team === 'RED' && ent.type !== 'STRUCTURE') {
+                if (ent.pos.distanceTo(player.pos) < player.radius + ent.radius + 1.1 && !ent._dashHit) {
+                    ent._dashHit = true;
+                    ent.slowTimer = 2.0;
+                    dealDamage(player, ent, 65 + player.ap * 0.5, true);
+                    setTimeout(() => { ent._dashHit = false; }, 450);
+                }
+            }
+        });
+
+        if (hitWall || player.dashTime <= 0) {
+            if (hitWall) spawnHitParticles(player.pos, 0xfbbf24, 6);
+            player.dashTime = 0;
+            player.dashVec = null;
+        }
+        return;
+    }
+
+    // Hedef düşman varsa saldırı menziline gir veya ateş et
+    if (player.targetEnemy) {
+        if (player.targetEnemy.dead) {
+            player.targetEnemy = null;
+        } else {
+            const dist = player.pos.distanceTo(player.targetEnemy.pos);
+            if (dist <= player.attackRange) {
+                player.targetPos = null;
+                const toT = new THREE.Vector3().subVectors(player.targetEnemy.pos, player.pos);
+                player.mesh.rotation.y = Math.atan2(toT.x, toT.z);
+                if (player.attackCooldown <= 0) {
+                    player.attackCooldown = player.attackInterval;
+                    sfx.playAutoAttack();
+                    spawnProjectile(player, player.targetEnemy, {
+                        speed: 26,
+                        damage: player.ad,
+                        color: player.projColor,
+                        radius: 0.28,
+                        isSkillshot: false
+                    });
+                }
+            } else {
+                player.targetPos = player.targetEnemy.pos.clone();
+            }
+        }
+    }
+
+    // Yürüme Hareketi ve Animasyon (Sanal Joystick + Sağ Tık Desteği)
+    let isMoving = false;
+    const curSpeed = player.baseSpeed * (player.speedBoostTimer > 0 ? player.speedMultiplier : 1.0);
+
+    if (joystickInput.active && (Math.abs(joystickInput.x) > 0.08 || Math.abs(joystickInput.y) > 0.08)) {
+        isMoving = true;
+        player.targetPos = null;
+        player.targetEnemy = null;
+
+        // İzometrik kamera açısına göre joystick yönünü dünya koordinatlarına çevir
+        const worldDir = new THREE.Vector3(
+            joystickInput.x + joystickInput.y,
+            0,
+            joystickInput.y - joystickInput.x
+        ).normalize();
+
+        player.mesh.rotation.y = Math.atan2(worldDir.x, worldDir.z);
+        player.pos.addScaledVector(worldDir, curSpeed * dt);
+        resolveObstacleCollision(player.pos, player.radius);
+        player.mesh.position.copy(player.pos);
+    } else if (player.targetPos) {
+        const moveVec = new THREE.Vector3().subVectors(player.targetPos, player.pos);
+        moveVec.y = 0;
+        const dist = moveVec.length();
+        if (dist > 0.25) {
+            isMoving = true;
+            moveVec.normalize();
+            player.mesh.rotation.y = Math.atan2(moveVec.x, moveVec.z);
+            const step = Math.min(dist, curSpeed * dt);
+            player.pos.addScaledVector(moveVec, step);
+            const collided = resolveObstacleCollision(player.pos, player.radius);
+            if (collided && !player.targetEnemy) {
+                player.targetPos = null;
+            }
+            player.mesh.position.copy(player.pos);
+        } else {
+            player.targetPos = null;
+        }
+    }
+
+    const ud = player.mesh.userData;
+    if (ud && ud.leftLeg && ud.rightLeg) {
+        if (isMoving) {
+            ud.walkPhase += dt * 13;
+            ud.leftLeg.rotation.x = Math.sin(ud.walkPhase) * 0.55;
+            ud.rightLeg.rotation.x = -Math.sin(ud.walkPhase) * 0.55;
+            if (ud.cape) ud.cape.rotation.x = 0.25 + Math.sin(ud.walkPhase * 2) * 0.08;
+        } else {
+            ud.leftLeg.rotation.x *= 0.8;
+            ud.rightLeg.rotation.x *= 0.8;
+        }
+    }
+}
+
+function updateAI(dt) {
+    entities.forEach(ent => {
+        if (ent.dead || ent === player) return;
+
+        if (ent.stunTimer > 0) {
+            ent.stunTimer -= dt;
+            return;
+        }
+        if (ent.slowTimer > 0) {
+            ent.slowTimer -= dt;
+        }
+
+        // En yakın rakibi bul
+        let nearest = null;
+        let minDist = Infinity;
+        const aggroRange = ent.type === 'STRUCTURE' ? ent.attackRange : 13.5;
+
+        entities.forEach(other => {
+            if (other.dead || other.team === ent.team) return;
+            const d = ent.pos.distanceTo(other.pos);
+            if (d <= aggroRange && d < minDist) {
+                minDist = d;
+                nearest = other;
+            }
+        });
+
+        if (nearest) {
+            const toEnemy = new THREE.Vector3().subVectors(nearest.pos, ent.pos);
+            toEnemy.y = 0;
+            if (ent.type !== 'STRUCTURE') {
+                ent.mesh.rotation.y = Math.atan2(toEnemy.x, toEnemy.z);
+            }
+
+            if (minDist <= ent.attackRange) {
+                if (ent.attackCooldown <= 0) {
+                    ent.attackCooldown = ent.attackInterval;
+                    const pColor = ent.team === 'BLUE' ? 0x38bdf8 : (ent.type === 'BOSS' ? 0xc084fc : 0xef4444);
+                    spawnProjectile(ent, nearest, {
+                        speed: ent.type === 'STRUCTURE' ? 22 : 19,
+                        damage: ent.ad,
+                        color: pColor,
+                        radius: ent.type === 'STRUCTURE' ? 0.42 : 0.24,
+                        isSkillshot: false
+                    });
+                }
+            } else if (ent.type === 'MINION' || ent.type === 'BOSS') {
+                toEnemy.normalize();
+                const spd = ent.speed * (ent.slowTimer > 0 ? 0.55 : 1.0);
+                ent.pos.addScaledVector(toEnemy, spd * dt);
+                resolveObstacleCollision(ent.pos, ent.radius);
+                ent.mesh.position.copy(ent.pos);
+                if (ent.mesh.userData.walkPhase !== undefined) {
+                    ent.mesh.userData.walkPhase += dt * 10;
+                    ent.mesh.position.y = Math.abs(Math.sin(ent.mesh.userData.walkPhase)) * 0.08;
+                }
+            }
+        } else if (ent.type === 'MINION') {
+            // Yakında düşman yoksa rakip üsse doğru koridorda ilerle
+            const goal = ent.team === 'BLUE' ? RED_SPAWN : BLUE_SPAWN;
+            const toGoal = new THREE.Vector3().subVectors(goal, ent.pos);
+            toGoal.y = 0;
+            if (toGoal.length() > 1.5) {
+                toGoal.normalize();
+                ent.mesh.rotation.y = Math.atan2(toGoal.x, toGoal.z);
+                const spd = ent.speed * (ent.slowTimer > 0 ? 0.55 : 1.0);
+                ent.pos.addScaledVector(toGoal, spd * dt);
+                resolveObstacleCollision(ent.pos, ent.radius);
+                ent.mesh.position.copy(ent.pos);
+                ent.mesh.userData.walkPhase += dt * 10;
+                ent.mesh.position.y = Math.abs(Math.sin(ent.mesh.userData.walkPhase)) * 0.08;
+            }
+        }
+    });
+}
+
+function updateProjectilesAndEffects(dt) {
+    // Mermiler ve Skillshotlar
+    for (let i = projectiles.length - 1; i >= 0; i--) {
+        const p = projectiles[i];
+        let remove = false;
+
+        if (p.isSkillshot) {
+            const step = p.speed * dt;
+            p.pos.addScaledVector(p.dir, step);
+            p.traveled += step;
+            p.mesh.position.copy(p.pos);
+            p.mesh.rotation.y += dt * 12;
+
+            // Engel veya düşman çarpışması
+            for (let obs of obstacles) {
+                const dx = p.pos.x - obs.x;
+                const dz = p.pos.z - obs.z;
+                if (dx * dx + dz * dz < (obs.radius + p.radius) * (obs.radius + p.radius)) {
+                    spawnHitParticles(p.pos, p.color, 6);
+                    remove = true;
+                    break;
+                }
+            }
+
+            if (!remove) {
+                for (let ent of entities) {
+                    if (ent.dead || ent.team === p.team) continue;
+                    const dx = p.pos.x - ent.pos.x;
+                    const dz = p.pos.z - ent.pos.z;
+                    if (dx * dx + dz * dz <= (ent.radius + p.radius + 0.35) * (ent.radius + p.radius + 0.35)) {
+                        if (p.slowDuration > 0 && ent.slowTimer !== undefined) {
+                            ent.slowTimer = p.slowDuration;
+                        }
+                        dealDamage(p.owner, ent, p.damage, p.isMagic, p.healPct);
+                        remove = true;
+                        break;
+                    }
+                }
+            }
+
+            if (p.traveled >= p.maxDist) remove = true;
+        } else {
+            if (!p.target || p.target.dead) {
+                remove = true;
+            } else {
+                const targetPos = p.target.pos.clone();
+                targetPos.y = 1.25;
+                const toT = new THREE.Vector3().subVectors(targetPos, p.pos);
+                const dist = toT.length();
+                if (dist <= p.speed * dt + 0.35) {
+                    dealDamage(p.owner, p.target, p.damage, p.isMagic, p.healPct);
+                    remove = true;
+                } else {
+                    toT.normalize();
+                    p.pos.addScaledVector(toT, p.speed * dt);
+                    p.mesh.position.copy(p.pos);
+                }
+            }
+        }
+
+        if (remove) {
+            scene.remove(p.mesh);
+            projectiles.splice(i, 1);
+        }
+    }
+
+    // Ulti Alan Efektleri (R)
+    for (let i = areaEffects.length - 1; i >= 0; i--) {
+        const ae = areaEffects[i];
+        ae.timer -= dt;
+        const progress = 1 - Math.max(0, ae.timer / ae.maxTimer);
+        ae.mesh.scale.setScalar(0.65 + progress * 0.35);
+
+        if (ae.timer <= 0) {
+            sfx.playRSkillImpact();
+            spawnHitParticles(ae.pos, ae.color, 26);
+            entities.forEach(ent => {
+                if (!ent.dead && ent.team === 'RED') {
+                    if (ent.pos.distanceTo(ae.pos) <= ae.radius + ent.radius) {
+                        if (ent.stunTimer !== undefined && ae.stunDuration > 0) {
+                            ent.stunTimer = ae.stunDuration;
+                            spawnFloatingText(ent.pos, 'SERSEMLEDİ!', '#facc15');
+                        }
+                        dealDamage(player, ent, ae.damage, true, ae.healPct);
+                    }
+                }
+            });
+            scene.remove(ae.mesh);
+            areaEffects.splice(i, 1);
+        }
+    }
+
+    // 3D Kıvılcım Parçacıkları
+    for (let i = particles.length - 1; i >= 0; i--) {
+        const pt = particles[i];
+        pt.life -= dt;
+        pt.vel.y -= 14 * dt;
+        pt.mesh.position.addScaledVector(pt.vel, dt);
+        pt.mesh.scale.setScalar(Math.max(0.01, pt.life * 1.5));
+        if (pt.life <= 0) {
+            scene.remove(pt.mesh);
+            particles.splice(i, 1);
+        }
+    }
+}
+
+// ==========================================
+// 9. KAMERA (EDGE PANNING & SPACE), KONTROLLER VE MINIMAP
+// ==========================================
+let cameraLocked = true;
+let spaceHeld = false;
+const camCenter = BLUE_SPAWN.clone();
+const CAM_OFFSET = new THREE.Vector3(-22, 29, 22);
+const mouseNDC = new THREE.Vector2();
+const mouseScreen = { x: window.innerWidth / 2, y: window.innerHeight / 2 };
+const raycaster = new THREE.Raycaster();
+const groundMathPlane = new THREE.Plane(new THREE.Vector3(0, 1, 0), 0);
+
+function getGroundPointFromMouse(clientX, clientY) {
+    mouseNDC.x = (clientX / window.innerWidth) * 2 - 1;
+    mouseNDC.y = -(clientY / window.innerHeight) * 2 + 1;
+    raycaster.setFromCamera(mouseNDC, camera);
+    const hit = new THREE.Vector3();
+    return raycaster.ray.intersectPlane(groundMathPlane, hit) ? hit : null;
+}
+
+function findEnemyNearPoint(pt, maxRadius = 2.1) {
+    if (!pt) return null;
+    let best = null;
+    let bestDist = maxRadius;
+    entities.forEach(ent => {
+        if (ent.dead || ent.team === 'BLUE') return;
+        const d = ent.pos.distanceTo(pt);
+        if (d <= ent.radius + bestDist) {
+            bestDist = d;
+            best = ent;
+        }
+    });
+    return best;
+}
+
+function issueRightClickOrder(pt) {
+    if (!pt) return;
+    const clickedEnemy = findEnemyNearPoint(pt, 1.8);
+    if (clickedEnemy) {
+        player.targetEnemy = clickedEnemy;
+        player.targetPos = clickedEnemy.pos.clone();
+        triggerClickMarker(clickedEnemy.pos, true);
+        sfx.playMoveClick(true);
+    } else {
+        player.targetEnemy = null;
+        player.targetPos = pt.clone();
+        triggerClickMarker(pt, false);
+        sfx.playMoveClick(false);
+    }
+}
+
+function issueAttackMoveOrder(pt) {
+    if (!pt) return;
+    const directEnemy = findEnemyNearPoint(pt, 3.2);
+    if (directEnemy) {
+        player.targetEnemy = directEnemy;
+        player.targetPos = directEnemy.pos.clone();
+        triggerClickMarker(directEnemy.pos, true);
+        sfx.playMoveClick(true);
+        return;
+    }
+
+    let nearest = null;
+    let minD = 16;
+    entities.forEach(ent => {
+        if (ent.dead || ent.team === 'BLUE') return;
+        const d = ent.pos.distanceTo(pt);
+        if (d < minD) { minD = d; nearest = ent; }
+    });
+
+    if (nearest) {
+        player.targetEnemy = nearest;
+        player.targetPos = nearest.pos.clone();
+        triggerClickMarker(nearest.pos, true);
+        sfx.playMoveClick(true);
+    } else {
+        player.targetEnemy = null;
+        player.targetPos = pt.clone();
+        triggerClickMarker(pt, true);
+        sfx.playMoveClick(true);
+    }
+}
+
+wrapper.addEventListener('contextmenu', e => e.preventDefault());
+
+window.addEventListener('mousemove', (e) => {
+    mouseScreen.x = e.clientX;
+    mouseScreen.y = e.clientY;
+});
+
+canvas.addEventListener('mousedown', (e) => {
+    if (!gameRunning || player.dead) return;
+    const pt = getGroundPointFromMouse(e.clientX, e.clientY);
+    if (!pt) return;
+
+    if (e.button === 2) {
+        attackMoveMode = false;
+        wrapper.classList.remove('attack-cursor');
+        issueRightClickOrder(pt);
+    } else if (e.button === 0 && attackMoveMode) {
+        attackMoveMode = false;
+        wrapper.classList.remove('attack-cursor');
+        issueAttackMoveOrder(pt);
+    }
+});
+
+// Mobil / Dokunmatik Harita Dokunuşu ve Sanal Joystick
+const joystickInput = { active: false, x: 0, y: 0, touchId: null };
+const joyZone = document.getElementById('joystick-zone');
+const joyKnob = document.getElementById('joystick-knob');
+
+function updateJoystickFromTouch(touch) {
+    const rect = joyZone.getBoundingClientRect();
+    const cx = rect.left + rect.width / 2;
+    const cy = rect.top + rect.height / 2;
+    const maxR = rect.width * 0.4;
+    let dx = touch.clientX - cx;
+    let dy = touch.clientY - cy;
+    const dist = Math.hypot(dx, dy);
+    if (dist > maxR) {
+        dx = (dx / dist) * maxR;
+        dy = (dy / dist) * maxR;
+    }
+    joystickInput.x = dx / maxR;
+    joystickInput.y = dy / maxR;
+    joyKnob.style.transform = `translate(${dx}px, ${dy}px)`;
+}
+
+joyZone.addEventListener('touchstart', (e) => {
+    e.preventDefault();
+    e.stopPropagation();
+    if (e.changedTouches.length > 0) {
+        const t = e.changedTouches[0];
+        joystickInput.active = true;
+        joystickInput.touchId = t.identifier;
+        updateJoystickFromTouch(t);
+    }
+}, { passive: false });
+
+joyZone.addEventListener('touchmove', (e) => {
+    e.preventDefault();
+    e.stopPropagation();
+    for (let i = 0; i < e.changedTouches.length; i++) {
+        if (e.changedTouches[i].identifier === joystickInput.touchId) {
+            updateJoystickFromTouch(e.changedTouches[i]);
+            break;
+        }
+    }
+}, { passive: false });
+
+function resetJoystick() {
+    joystickInput.active = false;
+    joystickInput.x = 0;
+    joystickInput.y = 0;
+    joystickInput.touchId = null;
+    joyKnob.style.transform = 'translate(0px, 0px)';
+}
+joyZone.addEventListener('touchend', resetJoystick);
+joyZone.addEventListener('touchcancel', resetJoystick);
+
+// Otomatik Nişan Yardımı (Mobil Saldırı & Yetenekler için en yakın düşmanı bulur)
+function getMobileAutoAimPoint() {
+    let nearest = null;
+    let minD = 18;
+    entities.forEach(ent => {
+        if (ent.dead || ent.team === 'BLUE') return;
+        const d = player.pos.distanceTo(ent.pos);
+        if (d < minD) { minD = d; nearest = ent; }
+    });
+    if (nearest) return nearest.pos.clone();
+    const rot = player.mesh.rotation.y;
+    return player.pos.clone().add(new THREE.Vector3(Math.sin(rot) * 8, 0, Math.cos(rot) * 8));
+}
+
+document.getElementById('mob-atk-btn').addEventListener('touchstart', (e) => {
+    e.preventDefault();
+    e.stopPropagation();
+    if (!gameRunning || player.dead) return;
+    const aim = getMobileAutoAimPoint();
+    issueAttackMoveOrder(aim);
+}, { passive: false });
+
+document.querySelectorAll('#mobile-action-cluster .mob-btn[data-key]').forEach(btn => {
+    btn.addEventListener('touchstart', (e) => {
+        e.preventDefault();
+        e.stopPropagation();
+        if (!gameRunning || player.dead) return;
+        const key = btn.dataset.key;
+        castAbility(key, getMobileAutoAimPoint());
+    }, { passive: false });
+});
+
+canvas.addEventListener('touchstart', (e) => {
+    if (!gameRunning || e.touches.length === 0) return;
+    const t = e.touches[0];
+    mouseScreen.x = t.clientX;
+    mouseScreen.y = t.clientY;
+    const pt = getGroundPointFromMouse(t.clientX, t.clientY);
+    issueRightClickOrder(pt);
+}, { passive: true });
+
+window.addEventListener('keydown', (e) => {
+    const code = e.code;
+    if (code === 'Space') {
+        e.preventDefault();
+        spaceHeld = true;
+    }
+    if (!gameRunning) return;
+
+    if (code === 'KeyA') {
+        attackMoveMode = true;
+        wrapper.classList.add('attack-cursor');
+    } else if (code === 'KeyQ' || code === 'KeyW' || code === 'KeyE' || code === 'KeyR') {
+        const keyLetter = code.replace('Key', '');
+        const pt = getGroundPointFromMouse(mouseScreen.x, mouseScreen.y) || player.pos.clone();
+        castAbility(keyLetter, pt);
+    }
+});
+
+window.addEventListener('keyup', (e) => {
+    if (e.code === 'Space') spaceHeld = false;
+});
+
+// HUD Yetenek Tıklama Desteği
+document.querySelectorAll('.skill-slot').forEach(slot => {
+    slot.addEventListener('click', () => {
+        const key = slot.dataset.key;
+        const aim = player.targetEnemy ? player.targetEnemy.pos.clone() : player.pos.clone().add(new THREE.Vector3(6, 0, -6));
+        castAbility(key, aim);
+    });
+});
+
+// Minimap Çizimi ve Tıklama İle Kamera Taşıma
+const minimapCanvas = document.getElementById('minimap-canvas');
+const mmCtx = minimapCanvas.getContext('2d');
+
+minimapCanvas.addEventListener('mousedown', (e) => {
+    const rect = minimapCanvas.getBoundingClientRect();
+    const nx = (e.clientX - rect.left) / rect.width;
+    const ny = (e.clientY - rect.top) / rect.height;
+    camCenter.x = (nx - 0.5) * ARENA_SIZE;
+    camCenter.z = (ny - 0.5) * ARENA_SIZE;
+    if (e.button === 2) {
+        issueRightClickOrder(camCenter.clone());
+    }
+});
+minimapCanvas.addEventListener('contextmenu', e => e.preventDefault());
+
+function renderMinimap() {
+    const w = minimapCanvas.width;
+    const h = minimapCanvas.height;
+    mmCtx.fillStyle = '#0b1914';
+    mmCtx.fillRect(0, 0, w, h);
+
+    // Koridor ve Nehir
+    mmCtx.strokeStyle = '#334155';
+    mmCtx.lineWidth = 14;
+    mmCtx.beginPath();
+    mmCtx.moveTo(15, h - 15);
+    mmCtx.lineTo(w - 15, 15);
+    mmCtx.stroke();
+
+    mmCtx.strokeStyle = 'rgba(14, 116, 144, 0.5)';
+    mmCtx.lineWidth = 9;
+    mmCtx.beginPath();
+    mmCtx.moveTo(15, 15);
+    mmCtx.lineTo(w - 15, h - 15);
+    mmCtx.stroke();
+
+    const toMM = (val) => ((val / ARENA_SIZE) + 0.5) * w;
+
+    entities.forEach(ent => {
+        if (ent.dead) return;
+        const mx = toMM(ent.pos.x);
+        const mz = toMM(ent.pos.z);
+        mmCtx.fillStyle = ent === player ? '#facc15' : (ent.team === 'BLUE' ? '#38bdf8' : '#ef4444');
+        const r = ent === player ? 4.5 : (ent.type === 'STRUCTURE' ? 5 : (ent.type === 'BOSS' ? 4 : 2.2));
+        mmCtx.beginPath();
+        mmCtx.arc(mx, mz, r, 0, Math.PI * 2);
+        mmCtx.fill();
+    });
+
+    // Kamera Görüş Çerçevesi
+    mmCtx.strokeStyle = 'rgba(248, 250, 252, 0.65)';
+    mmCtx.lineWidth = 1.2;
+    const cx = toMM(camCenter.x);
+    const cz = toMM(camCenter.z);
+    mmCtx.strokeRect(cx - 22, cz - 18, 44, 36);
+}
+
+function updateCamera(dt) {
+    if (cameraLocked || spaceHeld) {
+        camCenter.lerp(player.pos, Math.min(1, dt * 8));
+    } else {
+        const edgeMargin = 26;
+        const panSpeed = 38 * dt;
+        if (mouseScreen.x < edgeMargin) { camCenter.x -= panSpeed * 0.7; camCenter.z -= panSpeed * 0.7; }
+        if (mouseScreen.x > window.innerWidth - edgeMargin) { camCenter.x += panSpeed * 0.7; camCenter.z += panSpeed * 0.7; }
+        if (mouseScreen.y < edgeMargin) { camCenter.x += panSpeed * 0.7; camCenter.z -= panSpeed * 0.7; }
+        if (mouseScreen.y > window.innerHeight - edgeMargin) { camCenter.x -= panSpeed * 0.7; camCenter.z += panSpeed * 0.7; }
+
+        const half = ARENA_SIZE * 0.48;
+        camCenter.x = Math.max(-half, Math.min(half, camCenter.x));
+        camCenter.z = Math.max(-half, Math.min(half, camCenter.z));
+    }
+
+    camera.position.copy(camCenter).add(CAM_OFFSET);
+    camera.lookAt(camCenter);
+}
+
+// ==========================================
+// 10. HUD GÜNCELLEME VE MAÇ BAŞLATMA
+// ==========================================
+function updateHUD() {
+    document.getElementById('hud-kda').textContent = `${kills} / ${deaths} / ${cs}`;
+    document.getElementById('hud-wave').textContent = waveNumber;
+    document.getElementById('hud-gold').textContent = gold;
+
+    const cfg = AGENT_CONFIGS[player.agentKey];
+    document.getElementById('hud-champ-title').innerHTML = `${cfg.title} (Sv. <span id="hud-level">${player.level}</span>)`;
+    document.getElementById('hud-atk-stats').textContent = `SG: ${player.ad} | YG: ${player.ap}`;
+
+    const hpPct = Math.max(0, Math.min(100, (player.hp / player.maxHp) * 100));
+    const shPct = Math.max(0, Math.min(100, (player.shield / player.maxHp) * 100));
+    const mpPct = Math.max(0, Math.min(100, (player.mana / player.maxMana) * 100));
+
+    document.getElementById('hp-fill').style.width = `${hpPct}%`;
+    document.getElementById('shield-fill').style.width = `${shPct}%`;
+    document.getElementById('mana-fill').style.width = `${mpPct}%`;
+    document.getElementById('hp-text').textContent = `${Math.ceil(player.hp)}${player.shield > 0 ? ` (+${Math.ceil(player.shield)})` : ''} / ${player.maxHp}`;
+    document.getElementById('mana-text').textContent = `${Math.ceil(player.mana)} / ${player.maxMana}`;
+
+    ['Q', 'W', 'E', 'R'].forEach(k => {
+        const sk = player.skills[k];
+        const slot = document.getElementById(`slot-${k}`);
+        const cdEl = document.getElementById(`cd-${k}`);
+        const mobCdEl = document.getElementById(`mob-cd-${k}`);
+
+        if (sk.cd > 0) {
+            slot.classList.add('on-cooldown');
+            cdEl.classList.remove('hidden');
+            cdEl.textContent = sk.cd.toFixed(1);
+            if (mobCdEl) {
+                mobCdEl.classList.remove('hidden');
+                mobCdEl.textContent = sk.cd.toFixed(1);
+            }
+        } else {
+            slot.classList.remove('on-cooldown');
+            cdEl.classList.add('hidden');
+            if (mobCdEl) mobCdEl.classList.add('hidden');
+        }
+
+        if (player.mana < sk.mana) {
+            slot.classList.add('no-mana');
+        } else {
+            slot.classList.remove('no-mana');
+        }
+    });
+}
+
+function initMatch() {
+    sfx.init();
+
+    // Mevcut varlıkları temizle
+    entities.forEach(ent => { if (ent !== player) scene.remove(ent.mesh); });
+    projectiles.forEach(p => scene.remove(p.mesh));
+    areaEffects.forEach(a => scene.remove(a.mesh));
+    particles.forEach(pt => scene.remove(pt.mesh));
+
+    entities = [];
+    projectiles = [];
+    areaEffects = [];
+    particles = [];
+
+    // Oyuncuyu ve Seçilen Ajanın Özelliklerini Sıfırla
+    kills = 0; deaths = 0; cs = 0; gold = 500; waveNumber = 1; waveTimer = 16.0;
+    player.level = 1;
+    player.xp = 0;
+    player.dead = false;
+    player.respawnTimer = 0;
+    player.shield = 0;
+    player.shieldTimer = 0;
+    player.speedBoostTimer = 0;
+    player.targetPos = null;
+    player.targetEnemy = null;
+    player.dashVec = null;
+    player.dashTime = 0;
+    player.pos.copy(BLUE_SPAWN);
+
+    applyAgentSelection(selectedAgentKey);
+    player.mesh.visible = true;
+    camCenter.copy(BLUE_SPAWN);
+    entities.push(player);
+
+    // Mavi ve Kırmızı Takım Kuleleri ile Nexus Yapıları
+    spawnStructure('BLUE', new THREE.Vector3(-44, 0, 44), true);
+    spawnStructure('BLUE', new THREE.Vector3(-28, 0, 28), false);
+    spawnStructure('BLUE', new THREE.Vector3(-15, 0, 15), false);
+
+    spawnStructure('RED', new THREE.Vector3(44, 0, -44), true);
+    spawnStructure('RED', new THREE.Vector3(28, 0, -28), false);
+    spawnStructure('RED', new THREE.Vector3(15, 0, -15), false);
+
+    // Rakip Boss ve İlk Minyon Dalgası
+    spawnEnemyBoss();
+    spawnMinionWave();
+
+    document.getElementById('respawn-banner').classList.add('hidden');
+    document.getElementById('start-screen').classList.add('hidden');
+    document.getElementById('end-screen').classList.add('hidden');
+
+    gameRunning = true;
+    updateHUD();
+}
+
+function endGame(victory) {
+    gameRunning = false;
+    const endScreen = document.getElementById('end-screen');
+    const endTitle = document.getElementById('end-title');
+    const endDesc = document.getElementById('end-desc');
+
+    endTitle.textContent = victory ? 'ZAFER!' : 'YENİLGİ';
+    endTitle.style.color = victory ? '#c8aa6e' : '#ef4444';
+    endDesc.textContent = victory
+        ? `Tebrikler! ${player.agentKey} ile rakip Nexus'u yok ettin. (Skor: ${kills} / ${deaths} / ${cs})`
+        : `Takımının Nexus'u yıkıldı! (Skor: ${kills} / ${deaths} / ${cs})`;
+    endScreen.classList.remove('hidden');
+}
+
+// KYR Açılış Ekranı (Splash) Otomatik ve Tıklamalı Geçişi
+const introSplash = document.getElementById('intro-splash');
+function dismissIntroSplash() {
+    if (!introSplash.classList.contains('fade-out')) {
+        introSplash.classList.add('fade-out');
+    }
+}
+setTimeout(dismissIntroSplash, 2900);
+introSplash.addEventListener('click', dismissIntroSplash);
+
+// Ajan Seçim Kartları
+document.querySelectorAll('.agent-card').forEach(card => {
+    card.addEventListener('click', () => {
+        sfx.init();
+        sfx.playMoveClick(false);
+        document.querySelectorAll('.agent-card').forEach(c => c.classList.remove('selected'));
+        card.classList.add('selected');
+        selectedAgentKey = card.dataset.agent;
+    });
+});
+
+// Başlat, Yeniden Oyna ve Kamera Kilidi Butonları
+document.getElementById('start-game-btn').addEventListener('click', initMatch);
+document.getElementById('restart-game-btn').addEventListener('click', initMatch);
+
+document.getElementById('cam-lock-btn').addEventListener('click', (e) => {
+    cameraLocked = !cameraLocked;
+    e.target.textContent = cameraLocked ? '📷 KAMERA: KİLİTLİ' : '📷 KAMERA: SERBEST';
+});
+
+document.getElementById('sound-btn').addEventListener('click', (e) => {
+    sfx.init();
+    const muted = sfx.toggleMute();
+    e.target.textContent = muted ? '🔇 SES: KAPALI' : '🔊 SES: AÇIK';
+});
+
+window.addEventListener('resize', () => {
+    camera.aspect = window.innerWidth / window.innerHeight;
+    camera.updateProjectionMatrix();
+    renderer.setSize(window.innerWidth, window.innerHeight);
+});
+
+// ==========================================
+// 11. ANA OYUN DÖNGÜSÜ (GAME LOOP)
+// ==========================================
+let lastTime = performance.now();
+
+function animate(now) {
+    requestAnimationFrame(animate);
+    const dt = Math.min(0.05, (now - lastTime) / 1000);
+    lastTime = now;
+
+    // Çevre animasyonları (Nehir, ağaç rüzgarı, kristal dönüşü)
+    riverWater.material.emissiveIntensity = 0.28 + Math.sin(now * 0.0025) * 0.08;
+    foliageList.forEach(f => {
+        f.mesh.rotation.z = Math.sin(now * 0.0018 + f.phase) * 0.035;
+    });
+
+    if (clickAnimTimer > 0) {
+        clickAnimTimer -= dt;
+        clickIndicator.scale.multiplyScalar(0.95);
+        clickIndicator.material.opacity = Math.max(0, clickAnimTimer * 2);
+    }
+
+    if (gameRunning) {
+        // Bekleme süreleri ve pasif altın
+        gold += 2 * dt;
+        ['Q', 'W', 'E', 'R'].forEach(k => {
+            if (player.skills[k].cd > 0) {
+                player.skills[k].cd = Math.max(0, player.skills[k].cd - dt);
+            }
+        });
+        if (player.attackCooldown > 0) player.attackCooldown -= dt;
+
+        entities.forEach(ent => {
+            if (ent.attackCooldown > 0) ent.attackCooldown -= dt;
+            if (ent.mesh && ent.mesh.userData.crystal) {
+                ent.mesh.userData.crystal.rotation.y += dt * 1.4;
+                if (ent.mesh.userData.halo) ent.mesh.userData.halo.rotation.z += dt * 0.9;
+            }
+            if (ent.hpBar) {
+                ent.hpBar.group.lookAt(camera.position);
+            }
+        });
+
+        // Minyon Dalga Zamanlayıcısı
+        waveTimer -= dt;
+        if (waveTimer <= 0) {
+            waveNumber++;
+            waveTimer = 18.0;
+            spawnMinionWave();
+        }
+
+        updatePlayer(dt);
+        updateAI(dt);
+        updateProjectilesAndEffects(dt);
+        updateCamera(dt);
+        updateHUD();
+        renderMinimap();
+    } else {
+        // Menü ekranında haritayı yavaşça döndürerek göster
+        const angle = now * 0.00018;
+        camera.position.set(Math.cos(angle) * 44, 34, Math.sin(angle) * 44);
+        camera.lookAt(0, 0, 0);
+    }
+
+    renderer.render(scene, camera);
+}
+
+window.onload = function () {
+    lastTime = performance.now();
+    animate(lastTime);
+};
+</script>
+</body>
+</html>
